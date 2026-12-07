@@ -156,6 +156,27 @@ visiting:
     topic: "decomposition methods, branch and price, machine learning"
 
 undergraduate:
+  - name: "Junseo Park"
+    name_ko: "박준서"
+    linkedin: "https://www.linkedin.com/in/junseo-park-7752123a3/"
+    affiliation: "KAIST ISE"
+    period: "2026 Winter"
+    topic: "infeasible subsystem"
+
+  - name: "Sehyeon Jen"
+    name_ko: "전세현"
+    linkedin: "https://www.linkedin.com/in/sehyeon-jen-47b303339"
+    affiliation: "Hanyang IE"
+    period: "2026 Winter"
+    topic: "TBD"
+
+  - name: "Yeyul Son"
+    name_ko: "손예율"
+    linkedin: "https://www.linkedin.com/in/yeyul-son-888893452/"
+    affiliation: "KAIST ISE"
+    period: "2026 Winter"
+    topic: "TBD"
+
   - name: "Taeyeong Yoo"
     name_ko: "유태영"
     linkedin: "https://www.linkedin.com/in/taeyeong-yoo-100b30292"
