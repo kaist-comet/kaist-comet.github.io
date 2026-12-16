@@ -10,6 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import * as networks from '../lib/sector-networks.js';
 import * as solvers from '../lib/sector-solvers.js';
 import { figures, HEIGHT, opening, pose, WIDTH } from '../lib/sector-drawings.js';
 import * as maps from '../lib/sector-maps.js';
@@ -81,20 +82,176 @@ function checkCuts() {
     }
 }
 
-function checkCircuitAndDescent() {
-    const ring = [[0, 1], [1, 2], [2, 3], [3, 0]], { expected, chances } = solvers.tunedQaoa(ring, 4);
-    near(sum(chances), 1);
-    near(expected, 3); // three quarters of the edges, the known best for depth one
-    many(500, () => {
-        const trial = solvers.qaoa(ring, 4, Math.PI * random(), Math.PI * random());
-        assert.ok(sum(trial.map((p, s) => p * solvers.cutSize(ring, s))) <= 3 + 1e-9);
+/** QAOA on a ring with enough nodes cuts (2p + 1) / (2p + 2) of the edges with p layers, a known result. */
+function checkQaoa() {
+    const ring = solvers.allCuts(many(8, i => [i, (i + 1) % 8]), 8);
+    solvers.tuneQaoa(ring, 3).forEach((layers, p) => near(solvers.expectedCut(ring, solvers.qaoa(ring, layers)) / 8, (2 * p + 3) / (2 * p + 4), 2e-4));
+    many(200, () => {
+        const edges = solvers.pairs(4).filter(() => random() < 0.6), sizes = solvers.allCuts(edges, 5), depth = integer(1, 3);
+        const chances = solvers.qaoa(sizes, many(depth, () => [6 * random(), 3 * random()]));
+        near(sum([...chances]), 1);
+        chances.forEach((p, s) => near(p, chances[31 - s])); // swapping the two sides changes nothing
     });
-    many(400, i => {
-        const turn = 2 * Math.PI * random(), start = [3 + 1.68 * Math.cos(turn), 2 + 1.68 * Math.sin(turn)];
-        const trail = solvers.pdhg({ rhs: 3, cost: 2 }, start, { step: 0.16 + 0.14 * random(), restart: i % 2 === 1 });
-        assert.ok(distance(trail.at(-1).at, [3, 2]) <= 0.02, 'PDHG must converge');
-        assert.ok(trail.every(({ at: [x, y] }) => Math.abs(x - 3) < 2.2 && Math.abs(y - 2) < 2.3), 'the iterates must stay in the frame');
+}
+
+/** With costs that grow with the square of the distance, filling the table from one corner is optimal. */
+function checkTransport() {
+    many(12, i => {
+        const [m, n] = [integer(5, 14), integer(5, 20)], share = count => { const list = many(count, () => 0.1 + random()); return list.map(v => v / sum(list)); };
+        const supply = share(m), demand = share(n), cost = supply.map((_, i) => demand.map((_, j) => ((i + 0.5) / m - (j + 0.5) / n) ** 2));
+        const [left, open] = [[...supply], [...demand]];
+        let best = 0, seen = null;
+        for (let i = 0, j = 0; i < m && j < n;) {
+            const load = Math.min(left[i], open[j]);
+            best += load * cost[i][j];
+            left[i] -= load;
+            open[j] -= load;
+            if (left[i] < open[j]) i++; else j++;
+        }
+        solvers.transportByPdhg({ cost, supply, demand }, { restart: i % 3 > 0, tolerance: 1e-5, most: 60000 }, (steps, plan, error) => { seen = { plan, error }; });
+        assert.ok(seen.error <= 1e-5, 'PDHG must converge');
+        near(sum(cost.flat().map((c, e) => c * seen.plan[e])), best, 1e-4);
+        supply.forEach((v, i) => near(sum([...seen.plan.slice(i * n, (i + 1) * n)]), v, 1e-4));
+        assert.ok(seen.plan.every(v => v >= 0));
     });
+}
+
+/** Diagrams and circuits must compute the function they come from, for every input. */
+function checkDiagrams() {
+    // Two functions and the number of nodes from "LLM-Driven Algorithm Design for Quantum Circuit Synthesis".
+    const sf232 = ([a, b, c, d]) => b ^ c ^ d ^ (a & (b ^ c ^ (b & c) ^ (b & d))), mod5 = ([a, b, c, d]) => (a ^ c) & (b ^ d);
+    for (const [f, order, nodes] of [[sf232, [2, 1, 0, 3], 8], [sf232, [3, 1, 0, 2], 8], [mod5, [0, 1, 2, 3], 9], [mod5, [2, 0, 3, 1], 6]]) {
+        assert.equal(solvers.decisionDiagram(solvers.truthTable(f, 4), order).nodes.length, nodes);
+    }
+    assert.equal(solvers.synthesize(solvers.decisionDiagram(solvers.truthTable(mod5, 4), [2, 0, 3, 1]), 4).cost, 24);
+    many(60, () => {
+        const count = integer(3, 6), bits = many(1 << count, () => +(random() < 0.5)), table = solvers.truthTable(x => bits[sum(x.map((v, i) => v << i))], count);
+        if (bits.every(bit => bit === bits[0])) return;
+        const steps = solvers.reorder(table, solvers.shuffled(many(count, i => i), random));
+        steps.forEach(({ order, diagram: { nodes, one, root }, circuit: { lines, gates, output, cost } }, k) => {
+            assert.ok(!k || cost < steps[k - 1].circuit.cost);
+            assert.equal(new Set(nodes.map(({ variable, high, low }) => `${variable} ${high} ${low}`)).size, nodes.length, 'equal nodes are shared');
+            assert.equal(cost, sum(gates.map(({ controls }) => [1, 1, 5][controls.length])));
+            const byName = new Map(nodes.map(node => [node.f, node]));
+            for (const { f, level, high, low } of nodes) {
+                assert.ok(high !== low);
+                for (const child of [high, low]) assert.ok(child === 0n || child === one || byName.get(child).level > level, `order ${order} of ${f}`);
+            }
+            bits.forEach((bit, input) => {
+                let f = root;
+                while (byName.has(f)) f = byName.get(f)[input >> byName.get(f).variable & 1 ? 'high' : 'low'];
+                assert.equal(f === one, bit === 1, 'the diagram');
+                const state = lines.map((value, i) => value ?? (input >> i & 1));
+                for (const { controls, target } of gates) {
+                    assert.ok(!controls.includes(target));
+                    if (controls.every(i => state[i])) state[target] ^= 1;
+                }
+                assert.equal(state[output], bit, 'the circuit');
+            });
+        });
+    });
+}
+
+/** The linear program against all corners, cuts against their definition, and the best routes against all plans. */
+function checkRouting() {
+    many(60, () => { // minimize cost * x subject to rows: a corner lies on as many constraints as there are variables
+        const cost = many(3, () => integer(1, 9)), rows = many(5, () => [many(3, () => integer(-4, 4)), integer(-6, 12)]), program = solvers.linearProgram(cost);
+        const all = [...rows, ...many(3, i => [many(3, k => (k === i ? -1 : 0)), 0])], det = ([a, b, c]) => a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+        let best = Infinity;
+        all.forEach((p, i) => all.slice(i + 1).forEach((q, j) => all.slice(i + j + 2).forEach(r => {
+            const matrix = [p, q, r].map(([a]) => a), size = det(matrix);
+            if (Math.abs(size) < 1e-9) return;
+            const x = many(3, k => det(matrix.map((a, n) => a.map((v, m) => (m === k ? [p, q, r][n][1] : v)))) / size);
+            if (all.every(([a, b]) => sum(a.map((v, k) => v * x[k])) <= b + 1e-7)) best = Math.min(best, sum(cost.map((c, k) => c * x[k])));
+        })));
+        rows.forEach(([a, b], k) => { program.add(a, b); if (k === 2) program.solve(); }); // rows may also come later
+        const found = program.solve();
+        if (best === Infinity) assert.equal(found, null);
+        else near(found.value, best);
+    });
+    many(25, () => {
+        const count = 6, places = many(count + 1, () => [100 * random(), 100 * random()]), D = places.map(p => places.map(q => distance(p, q)));
+        const demand = [0, ...many(count, () => integer(1, 9))], capacity = Math.max(9, Math.ceil(sum(demand) / (1.5 + 2 * random())));
+        let shortest = Infinity; // all orders, split whenever the truck is full or earlier
+        for (const order of permutations(many(count, i => i + 1))) {
+            const cost = [0, ...many(count, () => Infinity)];
+            for (let i = 0; i < count; i++) {
+                for (let j = i + 1; j <= count && sum(order.slice(i, j).map(v => demand[v])) <= capacity; j++) {
+                    cost[j] = Math.min(cost[j], cost[i] + lengthOf([0, ...order.slice(i, j), 0].map(v => places[v])));
+                }
+            }
+            shortest = Math.min(shortest, cost[count]);
+        }
+        const { total, routes } = solvers.bestRoutes(D, demand, capacity);
+        near(total, shortest);
+        near(sum(routes.map(route => lengthOf(route.map(v => places[v])))), total);
+        const relaxed = solvers.routingRelaxation(D, demand, capacity);
+        let value = 0;
+        for (let round = 0; round < 80; round++) {
+            const plan = relaxed.solve(), missing = solvers.violations(relaxed.edges, plan.x, demand, capacity);
+            assert.ok(plan.value >= value - 1e-6 && plan.value <= total + 1e-6, 'the bound rises, but not above the optimum');
+            value = plan.value;
+            many(count, i => near(sum(plan.x.filter((_, e) => relaxed.edges[e].includes(i + 1))), 2));
+            for (let set = 1; set < 1 << count; set++) {
+                const inside = i => i > 0 && set >> (i - 1) & 1, border = sum(plan.x.filter((_, e) => inside(relaxed.edges[e][0]) !== inside(relaxed.edges[e][1]) && (inside(relaxed.edges[e][0]) || inside(relaxed.edges[e][1]))));
+                near(missing[set], 2 * Math.ceil(sum(demand.filter((_, i) => inside(i))) / capacity) - border);
+            }
+            const worst = missing.indexOf(Math.max(...missing));
+            if (missing[worst] < 1e-6) break;
+            relaxed.cut(worst);
+        }
+    });
+}
+
+/** The trained networks: correct use, and at least the quality that the captions speak of. */
+function checkNetworks() {
+    const rounds = { network: 0, random: 0 }, largest = list => list.indexOf(Math.max(...list));
+    many(150, () => {
+        const corners = solvers.hull(many(6, () => [0.1 + 9 * random(), 0.1 + 5.5 * random()])), turn = 2 * Math.PI * random(), cost = [Math.cos(turn), Math.sin(turn)];
+        if (corners.length < 3 || !solvers.integerPoints(corners).length) return;
+        const count = choose => solvers.cutRepeatedly(corners, cost, { rounds: 100, random, choose }).steps.length;
+        rounds.network += count(looks => largest(looks.map(look => networks.scoreCut(look).at(-1)[0])));
+        rounds.random += count(looks => integer(0, looks.length - 1));
+    });
+    assert.ok(rounds.network < 0.6 * rounds.random, `cuts: ${JSON.stringify(rounds)}`);
+
+    const count = 13, found = [0, 0], sides = [], above = [];
+    many(30, () => {
+        const places = many(count + 1, () => [random(), 0.75 * random()]), D = places.map(p => places.map(q => distance(p, q)));
+        const demand = [0, ...many(count, () => integer(1, 9))], capacity = Math.ceil(sum(demand) / (2.6 + random())), share = demand.map(d => d / capacity);
+        const relaxed = solvers.routingRelaxation(D, demand, capacity);
+        many(8, () => {
+            const { x } = relaxed.solve(), missing = solvers.violations(relaxed.edges, x, demand, capacity), link = demand.map(() => demand.map(() => 0));
+            relaxed.edges.forEach(([i, j], e) => { link[i][j] = link[j][i] = x[e]; });
+            const worst = missing.indexOf(Math.max(...missing));
+            if (missing[worst] < 1e-3) return;
+            const likely = networks.nodeChances(share, link);
+            many(count, i => sides.push((likely[i + 1] > 0.5) === Boolean(worst >> i & 1)));
+            const groups = new Set(many(count, i => 1 << i)), sets = [];
+            for (const { sets: [a, b], merged, chances } of networks.coarsen(share, link)) {
+                assert.ok(groups.delete(a) && groups.delete(b) && merged === (a | b) && !(a & b), 'every step merges two groups');
+                assert.ok(chances.every(p => p >= 0 && p <= 1));
+                groups.add(merged);
+                sets.push(a, b, merged);
+            }
+            found[0]++;
+            found[1] += sets.some(set => missing[set] > 1e-3);
+            relaxed.cut(worst);
+        });
+        const policy = networks.routePolicy(places, share), steps = networks.buildRoutes(places, share, policy, largest);
+        let load = 0;
+        for (const { from, to, chances } of steps) {
+            near(sum(chances), 1);
+            load = to ? load + demand[to] : 0;
+            assert.ok(load <= capacity && from !== to && chances[to] > 0, 'trucks may not be overloaded');
+        }
+        assert.deepEqual(steps.map(({ to }) => to).filter(Boolean).sort((a, b) => a - b), many(count, i => i + 1), 'every customer once');
+        above.push(sum(steps.map(({ from, to }) => D[from][to])) / solvers.bestRoutes(D, demand, capacity).total);
+    });
+    assert.ok(found[1] > 0.85 * found[0], `the network found a violated cut in ${found[1]} of ${found[0]} plans`);
+    const right = sides.filter(Boolean).length / sides.length; // random merging also finds cuts, so look at the customers too
+    assert.ok(right > 0.7, `the network puts ${right} of the customers on the right side of the most violated cut`);
+    assert.ok(Math.min(...above) > 1 - 1e-9 && sum(above) / above.length < 1.1, `routes: ${sum(above) / above.length} times the optimum`);
 }
 
 function checkRoads() {
@@ -322,7 +479,7 @@ function checkScenes() {
     }
 }
 
-for (const check of [checkTrees, checkBlocks, checkCuts, checkCircuitAndDescent, checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkRelaxations, checkFactory, checkScenes]) {
+for (const check of [checkTrees, checkBlocks, checkCuts, checkQaoa, checkTransport, checkDiagrams, checkRouting, checkNetworks, checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkRelaxations, checkFactory, checkScenes]) {
     check();
     console.log(`passed ${check.name}`);
 }

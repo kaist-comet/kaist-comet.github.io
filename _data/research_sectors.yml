@@ -12,7 +12,7 @@
 
 - title: "Machine Learning for Mathematical Optimization"
   figure: cutting-plane
-  summary: "Neural solvers for routing and scheduling, and learned cut separation that speeds up exact methods."
+  summary: "Neural networks that build routes and schedules, and that find and choose the cutting planes of exact methods."
   keywords:
     - Neural combinatorial optimization
     - reinforcement learning
@@ -21,12 +21,12 @@
 
 - title: "Emerging Computing for Optimization"
   figure: emerging
-  summary: "Quantum algorithms for combinatorial problems, and GPU-accelerated first-order methods such as PDHG for large linear programs."
+  summary: "Quantum algorithms and circuit design for combinatorial problems, and first-order methods such as PDHG that solve large linear programs on GPUs."
   keywords:
     - Quantum optimization
+    - quantum circuit synthesis
     - PDHG
     - GPU computing
-    - large-scale LP
 
 - title: "Mobility, Logistics, and Manufacturing"
   figure: mobility
