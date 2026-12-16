@@ -1,0 +1,261 @@
+/* Home Page: Research Sector Cards
+   Content comes from _data/research_sectors.yml via _includes/research-sectors.html.
+   Figures carry their own colors and look the same in light and dark mode.
+   skeleton.css sets 1rem to 11.6px at the default browser font size. */
+
+.research-sectors {
+    margin: 3.5rem 0 5rem;
+}
+
+/* Always four rows of one (phones) or two rows of two. Column counts are fixed
+   on purpose: auto-fit would allow three columns and leave one card alone. */
+.sector-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px 24px;
+}
+
+@media (min-width: 640px) {
+    .sector-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* ========================================
+   Card
+   ======================================== */
+
+.sector-card {
+    --sector-figure: #3d5285; /* also BLUE in lib/sector-drawings.js */
+    --sector-surface: #fff;
+    --sector-border: #d5dbe4;
+    --sector-title: #111;
+    --sector-text: #333;
+    --sector-muted: #5c6470;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden; /* clips the figure to the rounded corners */
+    border-radius: 10px;
+    container-type: inline-size;
+}
+
+.sector-card__body {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    padding: 20px 22px 22px;
+    background: var(--sector-surface);
+    border: 1px solid var(--sector-border);
+    border-top: 0; /* the figure runs to the edge */
+    border-radius: 0 0 10px 10px;
+}
+
+.sector-card__title {
+    margin: 0 0 0.8rem;
+    font-family: 'Montserrat', 'Raleway', sans-serif;
+    font-size: 1.9rem; /* 22px */
+    font-weight: 600;
+    line-height: 1.3;
+    text-wrap: balance;
+    color: var(--sector-title);
+}
+
+/* The element selector outranks the `body.dark-theme p` color in dark_theme.css. */
+.sector-card .sector-card__body p.sector-card__summary {
+    flex-grow: 1; /* lines up the keyword rows of neighboring cards */
+    margin: 0;
+    line-height: 1.6;
+    text-wrap: pretty;
+    color: var(--sector-text);
+}
+
+.sector-card .sector-card__body p.sector-card__keywords {
+    margin: 1.2rem 0 0;
+    font-size: 1.21rem; /* 14px */
+    line-height: 1.5;
+    text-wrap: balance;
+    color: var(--sector-muted);
+}
+
+/* ========================================
+   Figure: the same colors in light and dark mode
+   ======================================== */
+
+.sector-card__figure {
+    margin: 0;
+    background: var(--sector-figure);
+}
+
+.sector-card__stage {
+    position: relative;
+    aspect-ratio: 2 / 1;
+}
+
+/* The backdrop and the moving drawing lie on top of each other. Separate layers keep the
+   browser from painting the maps again in every frame. */
+.sector-card__stage svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.sector-card__stage svg + svg {
+    will-change: transform;
+}
+
+/* Sizes are in units of the 480-wide drawing, so small cards need larger numbers. */
+.sector-label {
+    font: 700 15px 'Lato', sans-serif;
+}
+
+@container (max-width: 400px) {
+    .sector-label {
+        font-size: 19px;
+    }
+}
+
+.sector-card__caption {
+    box-sizing: border-box;
+    min-height: 58px; /* two lines of text, so that the card never jumps */
+    padding: 3px 22px 14px;
+    font-size: 1.21rem; /* 14px */
+    line-height: 1.45;
+    text-wrap: balance;
+    color: #fff;
+}
+
+@container (min-width: 466px) {
+    .sector-card__caption {
+        min-height: 0;
+    }
+}
+
+/* Two columns on a small tablet: a little more room for the text. */
+@container (max-width: 290px) {
+    .sector-card__caption,
+    .sector-card__body {
+        padding-right: 15px;
+        padding-left: 15px;
+    }
+}
+
+/* ========================================
+   Pause button and map credits
+   ======================================== */
+
+.sector-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 2rem;
+}
+
+.sector-heading h1 {
+    margin: 0;
+}
+
+.sector-pause {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 -12px 0 0; /* lines up the icon, not its touch target, with the cards */
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: #5c6470;
+}
+
+.sector-pause[hidden] {
+    display: none;
+}
+
+.sector-pause:hover,
+.sector-pause:focus {
+    color: #111;
+}
+
+.sector-pause:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+}
+
+.sector-pause path {
+    fill: currentColor;
+}
+
+.sector-pause:not(.is-paused) .sector-pause__triangle,
+.sector-pause.is-paused .sector-pause__bars {
+    display: none;
+}
+
+.research-sectors p.sector-credits {
+    max-width: 100ch;
+    margin: 1.6rem 0 0;
+    font-size: 1.04rem; /* 12px */
+    line-height: 1.5;
+    text-wrap: pretty;
+    color: #5c6470;
+}
+
+.research-sectors p.sector-credits a {
+    text-decoration: underline;
+    color: inherit;
+}
+
+@media print {
+    .sector-pause {
+        display: none;
+    }
+
+    .sector-card {
+        break-inside: avoid;
+    }
+}
+
+/* ========================================
+   Dark Mode: system preference, then manual toggle
+   ======================================== */
+
+@media (prefers-color-scheme: dark) {
+    body:not(.light-theme) .sector-card {
+        --sector-surface: #333;
+        --sector-border: #4a4a4a;
+        --sector-title: #eee;
+        --sector-text: #d0d0d0;
+        --sector-muted: #adb3bb;
+    }
+
+    body:not(.light-theme) .sector-pause,
+    body:not(.light-theme) .research-sectors p.sector-credits {
+        color: #adb3bb;
+    }
+
+    body:not(.light-theme) .sector-pause:hover,
+    body:not(.light-theme) .sector-pause:focus {
+        color: #eee;
+    }
+}
+
+body.dark-theme .sector-card {
+    --sector-surface: #333;
+    --sector-border: #4a4a4a;
+    --sector-title: #eee;
+    --sector-text: #d0d0d0;
+    --sector-muted: #adb3bb;
+}
+
+body.dark-theme .sector-pause,
+body.dark-theme .research-sectors p.sector-credits {
+    color: #adb3bb;
+}
+
+body.dark-theme .sector-pause:hover,
+body.dark-theme .sector-pause:focus {
+    color: #eee;
+}

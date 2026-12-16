@@ -1,0 +1,38 @@
+# Research sector cards on the home page (rendered by _includes/research-sectors.html).
+# figure: scenes in lib/sector-drawings.js, with their still version in _includes/sectors/
+
+- title: "Agentic Operations Research"
+  figure: agentic
+  summary: "LLM agents that read an optimization model, propose decompositions and heuristics, and refine them with solver feedback."
+  keywords:
+    - LLM agents
+    - algorithm design
+    - Lagrangian relaxation
+    - mixed-integer programming
+
+- title: "Machine Learning for Mathematical Optimization"
+  figure: cutting-plane
+  summary: "Neural solvers for routing and scheduling, and learned cut separation that speeds up exact methods."
+  keywords:
+    - Neural combinatorial optimization
+    - reinforcement learning
+    - cutting planes
+    - vehicle routing
+
+- title: "Emerging Computing for Optimization"
+  figure: emerging
+  summary: "Quantum algorithms for combinatorial problems, and GPU-accelerated first-order methods such as PDHG for large linear programs."
+  keywords:
+    - Quantum optimization
+    - PDHG
+    - GPU computing
+    - large-scale LP
+
+- title: "Mobility, Logistics, and Service Operations"
+  figure: mobility
+  summary: "Putting these methods to work in truck-drone delivery, urban air mobility, wildfire monitoring, food access, shared electric vehicles, and pricing."
+  keywords:
+    - Truck-drone delivery
+    - urban air mobility
+    - wildfire monitoring
+    - food access

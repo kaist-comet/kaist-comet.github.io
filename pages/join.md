@@ -6,14 +6,7 @@ permalink: /join
 
 The Computational Optimization Methods (COMET) Lab at KAIST seeks new students to join the group. The research in the COMET Lab focuses on advancing computational methods and optimization algorithms arising in various applications, mainly in urban mobility and logistics systems. 
 
-The main research interests are at the intersection of the three areas of Transportation, Optimization, and Computation, as illustrated below:
-
-<figure>
-	<center>
-	<a href="/images/diagram.pdf"><img src="/images/diagram.png" width="95%" align="center" hspace="20" alt="Research Areas of COMET" style="max-width: 100%;"/></a>
-	<!-- <figcaption><b>(Research Areas)</b></figcaption> -->
-	</center>
-</figure>
+The main research interests are at the intersection of the three areas of Transportation, Optimization, and Computation.
 
 Please check the [publications](/publications) page for latest research outcomes.
 

@@ -1,0 +1,269 @@
+#!/usr/bin/env node
+// Tests the solvers behind the research figures on the home page against independent
+// answers, then writes the finished, still version of each figure.
+//
+//     node _tools/build-sector-figures.mjs        (Node 22.7 or later, no packages)
+//
+// Output: _includes/sectors/*.html, used by _includes/research-sectors.html. Visitors see
+// these before the script runs, without JavaScript, and in print.
+// Jekyll ignores folders that start with an underscore, so this script is not published.
+
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import * as solvers from '../lib/sector-solvers.js';
+import { figures, HEIGHT, opening, pose, WIDTH } from '../lib/sector-drawings.js';
+import * as maps from '../lib/sector-maps.js';
+
+const { distance } = solvers, random = solvers.randomizer(1);
+const many = (count, make) => Array.from({ length: count }, (_, i) => make(i));
+const near = (a, b, gap = 1e-6) => assert.ok(Math.abs(a - b) <= gap, `${a} should equal ${b}`);
+const integer = (low, high) => low + Math.floor(random() * (high - low + 1));
+const sum = list => list.reduce((a, b) => a + b, 0);
+const lengthOf = path => sum(path.slice(1).map((p, i) => distance(path[i], p)));
+
+/** The best binary plan of a small problem with nonnegative rows, by trying all of them. */
+function bestPlan(values, rows, limits) {
+    let best = 0;
+    for (let plan = 0; plan < 1 << values.length; plan++) {
+        const total = row => sum(row.map((v, i) => (plan >> i & 1) * v));
+        if (rows.every((row, r) => total(row) <= limits[r])) best = Math.max(best, total(values));
+    }
+    return best;
+}
+
+function permutations(list) {
+    return list.length ? list.flatMap(v => permutations(list.filter(w => w !== v)).map(rest => [v, ...rest])) : [[]];
+}
+
+function checkTrees() {
+    many(60, () => {
+        const weights = many(10, () => integer(8, 40)), values = weights.map(w => w + integer(1, 14));
+        const problem = { values, weights, capacity: Math.floor(sum(weights) / 2) };
+        const best = bestPlan(values, [weights], [problem.capacity]), start = solvers.greedyKnapsack(problem);
+        for (const options of [{}, { start }, { start, tight: true }]) {
+            assert.equal(solvers.branchAndBound(problem, options).best, best, 'every version must find the optimum');
+        }
+    });
+    many(60, () => {
+        const values = many(8, () => integer(5, 20)), rows = many(4, () => many(8, () => (random() < 0.5 ? integer(1, 9) : 0)));
+        const limits = rows.map(row => Math.floor(sum(row) / 2));
+        assert.equal(solvers.searchBlock({ values, rows, limits }).best, bestPlan(values, rows, limits));
+    });
+}
+
+function checkBlocks() {
+    many(60, () => {
+        const matrix = many(16, () => many(24, () => (random() < 0.1 ? 1 : 0))).filter(row => row.includes(1));
+        for (const { relaxed, blocks } of solvers.findBlocks(matrix)) {
+            const block = [];
+            blocks.forEach(({ columns }, k) => columns.forEach(j => { assert.equal(block[j], undefined); block[j] = k; }));
+            assert.equal(block.filter(k => k !== undefined).length, 24, 'every column belongs to one block');
+            assert.equal(sum(blocks.map(({ rows }) => rows.length)) + relaxed.length, matrix.length, 'every row has its place');
+            blocks.forEach(({ rows }, k) => rows.forEach(i => matrix[i].forEach((v, j) => assert.ok(!v || block[j] === k, 'blocks must not share columns'))));
+        }
+    });
+}
+
+function checkCuts() {
+    let runs = 0;
+    while (runs < 1500) {
+        const corners = solvers.hull(many(6, () => [0.1 + 10.9 * random(), 0.1 + 5.3 * random()]));
+        if (!solvers.integerPoints(corners).length) continue;
+        const turn = 2 * Math.PI * random(), cost = [Math.cos(turn), Math.sin(turn)], value = p => cost[0] * p[0] + cost[1] * p[1];
+        const { points, steps, best } = solvers.cutRepeatedly(corners, cost, { random });
+        for (const { cut, peak } of steps) {
+            assert.ok(!solvers.isInteger(peak), 'only a fractional optimum is cut off');
+            assert.ok(solvers.excess(cut, peak) > 0, 'a cut must remove the relaxed optimum');
+            assert.ok(points.every(p => solvers.excess(cut, p) < 1e-6), 'a cut must keep every integer point');
+        }
+        if (best) near(value(best), Math.max(...points.map(value)), 1e-4);
+        runs++;
+    }
+}
+
+function checkCircuitAndDescent() {
+    const ring = [[0, 1], [1, 2], [2, 3], [3, 0]], { expected, chances } = solvers.tunedQaoa(ring, 4);
+    near(sum(chances), 1);
+    near(expected, 3); // three quarters of the edges, the known best for depth one
+    many(500, () => {
+        const trial = solvers.qaoa(ring, 4, Math.PI * random(), Math.PI * random());
+        assert.ok(sum(trial.map((p, s) => p * solvers.cutSize(ring, s))) <= 3 + 1e-9);
+    });
+    many(400, i => {
+        const turn = 2 * Math.PI * random(), start = [3 + 1.68 * Math.cos(turn), 2 + 1.68 * Math.sin(turn)];
+        const trail = solvers.pdhg({ rhs: 3, cost: 2 }, start, { step: 0.16 + 0.14 * random(), restart: i % 2 === 1 });
+        assert.ok(distance(trail.at(-1).at, [3, 2]) <= 0.02, 'PDHG must converge');
+        assert.ok(trail.every(({ at: [x, y] }) => Math.abs(x - 3) < 2.2 && Math.abs(y - 2) < 2.3), 'the iterates must stay in the frame');
+    });
+}
+
+function checkRoads() {
+    for (const map of [maps.daejeon, maps.naju]) {
+        const network = solvers.roadNetwork(map), { places, links } = network;
+        many(12, () => {
+            const from = integer(0, places.length - 1), { length, trace } = solvers.shortestPaths(network, from);
+            links.forEach((list, v) => list.forEach(link => assert.ok(length[link.to] <= length[v] + link.length + 1e-6, 'no shortcut may be left')));
+            many(20, () => {
+                const to = integer(0, places.length - 1), path = trace(to);
+                near(lengthOf(path), length[to], 1e-3); // finite, so every place can be reached
+                assert.deepEqual([path[0], path.at(-1)], [places[from], places[to]]);
+            });
+        });
+    }
+}
+
+function checkTruckAndDrone() {
+    many(40, i => {
+        const stops = many(i % 2 ? 7 : 12, () => [WIDTH * random(), HEIGHT * random()]);
+        const road = stops.map(p => stops.map(q => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1])));
+        const air = stops.map(p => stops.map(q => distance(p, q) / 2)), shortest = solvers.shortestTour(road);
+        if (i % 2) {
+            const tours = permutations([1, 2, 3, 4, 5, 6]).map(order => [0, ...order, 0]);
+            near(shortest, Math.min(...tours.map(tour => sum(tour.slice(1).map((j, k) => road[tour[k]][j])))));
+        }
+        const { legs, time } = solvers.planTruckAndDrone(road, air, { random });
+        const served = legs.flatMap(({ stops, customer }) => [...stops.slice(1), ...(customer === null ? [] : [customer])]);
+        assert.deepEqual(served.sort((a, b) => a - b), stops.map((_, k) => k), 'every stop is served once');
+        let clock = 0, at = 0;
+        for (const { start, end, stops: [first, ...rest], customer } of legs) {
+            near(start, clock);
+            assert.equal(first, at, 'the truck continues where it stopped');
+            let truck = 0, here = first;
+            for (const next of rest) [truck, here] = [truck + road[here][next], next];
+            near(end - start, Math.max(truck, customer === null ? 0 : air[first][customer] + air[customer][here]));
+            [clock, at] = [end, here];
+        }
+        near(clock, time);
+        assert.ok(time < shortest + 1e-6, 'the drone must not slow down the truck');
+    });
+}
+
+function checkPatrol() {
+    many(12, () => {
+        const cells = many(49, i => [i % 7, Math.floor(i / 7)]), risk = cells.map(() => (random() < 0.5 ? integer(1, 9) : 0));
+        const range = 14, { routes, seen } = solvers.planPatrol(cells, risk, 24, { range, random });
+        const look = routes => new Set(routes.flatMap(route => route.slice(1).flatMap((j, k) => solvers.seenBetween(cells, cells[route[k]], cells[j]))));
+        const score = routes => sum([...look(routes)].map(i => risk[i])), fits = route => lengthOf(route.map(i => cells[i])) <= range + 1e-9;
+        near(score(routes), seen);
+        assert.ok(routes.every(route => route[0] === 24 && route.at(-1) === 24 && fits(route)), 'every drone returns within its range');
+        many(300, () => {
+            const trial = many(2, () => { // a random plan within the range
+                let route = [24, 24];
+                for (let tries = 0; tries < 12; tries++) {
+                    const longer = route.toSpliced(integer(1, route.length - 1), 0, integer(0, 48));
+                    if (fits(longer)) route = longer;
+                }
+                return route;
+            });
+            assert.ok(score(trial) <= seen, 'no random plan may see more');
+        });
+    });
+}
+
+/** The least total of nonnegative u with a*u >= b for all rows, from every corner of that region. */
+function leastTotal(rows, size) {
+    const corner = list => { // Gaussian elimination
+        const M = list.map(([a, b]) => [...a, b]);
+        for (let c = 0; c < size; c++) {
+            const p = M.findIndex((row, i) => i >= c && Math.abs(row[c]) > 1e-9);
+            if (p < 0) return null;
+            [M[c], M[p]] = [M[p], M[c]];
+            M.forEach((row, i) => { if (i !== c) M[i] = row.map((v, j) => v - row[c] / M[c][c] * M[c][j]); });
+        }
+        return M.map((row, i) => row[size] / row[i]);
+    };
+    const all = [...rows, ...many(size, i => [many(size, j => +(i === j)), 0])];
+    let best = Infinity;
+    (function choose(list, next) {
+        if (list.length === size) {
+            const u = corner(list);
+            if (u && all.every(([a, b]) => sum(a.map((v, i) => v * u[i])) >= b - 1e-7)) best = Math.min(best, sum(u));
+            return;
+        }
+        for (let i = next; i < all.length; i++) choose([...list, all[i]], i + 1);
+    })([], 0);
+    return best;
+}
+
+function checkPayments() {
+    let paid = 0;
+    many(40, () => {
+        const count = 4, places = many(count + 1, () => [10 * random(), 10 * random()]), D = places.map(p => places.map(q => distance(p, q)));
+        const revenue = many(count, () => 1 + 4 * random()), access = many(count, () => 0.05 + random()), [limit, perDistance, keep, days] = [17, 0.4, 0.6, 2];
+        const budget = 3 + 6 * random(), members = set => many(count, i => i).filter(i => set >> i & 1);
+        const profit = many(1 << count, set => {
+            const far = Math.min(...permutations(members(set)).map(order => lengthOf([0, ...order.map(i => i + 1), 0].map(i => places[i]))));
+            return far > limit ? -Infinity : sum(members(set).map(i => revenue[i])) - perDistance * far;
+        });
+        const payments = many(1 << count, set => {
+            if (profit[set] === -Infinity) return Infinity;
+            const rows = profit.flatMap((v, rival) => (v === -Infinity ? [] : [[members(set).map(i => +!(rival >> i & 1)), v - profit[set]]]));
+            return set ? leastTotal(rows, members(set).length) : (Math.max(...profit) > 1e-9 ? Infinity : 0);
+        });
+        const plan = solvers.planPayments({ D, revenue, perDistance, limit, access, keep, days, budget });
+        near(profit[plan.alone.set], Math.max(...profit));
+        const collected = access.map(v => days * v);
+        let left = budget;
+        plan.days.forEach(({ set, total, pay, tour }, day) => {
+            near(total, payments[set]);
+            assert.deepEqual(tour.slice(1, -1).map(i => i - 1).sort(), members(set), 'the tour visits the stops of its set');
+            const income = rival => profit[rival] + sum(members(rival).map(i => pay.get(i) ?? 0));
+            assert.ok(profit.every((_, rival) => income(rival) <= income(set) + 1e-6), 'no other route may pay the vendor more');
+            const worth = sum(many(days - day, k => keep ** k)), welfare = chosen => sum(collected.map((v, i) => Math.log(v + (chosen >> i & 1) * worth)));
+            const affordable = payments.flatMap((v, rival) => (v <= left / (days - day) + 1e-7 ? [welfare(rival)] : []));
+            near(welfare(set), Math.max(...affordable));
+            members(set).forEach(i => { collected[i] += worth; });
+            left -= total;
+            paid += total > 1e-6;
+        });
+        assert.ok(left > -1e-6, 'the budget must hold');
+    });
+    assert.ok(paid > 15, `only ${paid} days with payments were tested`);
+}
+
+/** Many random rounds of every scene: complete drawings, short captions, a steady pace. */
+function checkScenes() {
+    for (const [name, { scenes }] of Object.entries(figures)) {
+        for (const make of scenes) {
+            const times = [], seen = new Set();
+            many(120, () => {
+                const begin = performance.now(), scene = pose(make, random);
+                times.push(performance.now() - begin);
+                assert.ok(scene.seconds > 5 && scene.seconds < 13, `${make.name} takes ${scene.seconds} s`);
+                assert.ok(!/NaN|undefined|Infinity|null/.test(scene.backdrop + scene.alt));
+                for (const time of [0, ...many(60, () => scene.seconds * random()), Infinity]) {
+                    const markup = scene.draw(time), caption = scene.caption(time);
+                    assert.ok(!/NaN|undefined|Infinity|null/.test(markup + caption), `${make.name} at ${time} s`);
+                    assert.ok(caption.length <= 72, `too long: ${caption}`);
+                }
+                seen.add(scene.draw(Infinity));
+            });
+            assert.ok(seen.size > 100, `${make.name} must not repeat itself`);
+            times.sort((a, b) => a - b);
+            console.log(`  ${name}, ${make.name}: posed and solved in ${times[60].toFixed(0)} ms, at most ${times.at(-1).toFixed(0)} ms`);
+        }
+    }
+}
+
+for (const check of [checkTrees, checkBlocks, checkCuts, checkCircuitAndDescent, checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkScenes]) {
+    check();
+    console.log(`passed ${check.name}`);
+}
+
+const folder = new URL('../_includes/sectors/', import.meta.url);
+mkdirSync(folder, { recursive: true });
+for (const [name, figure] of Object.entries(figures)) {
+    const { alt, backdrop, draw, caption } = opening(figure);
+    const svg = body => `<svg viewBox="0 0 ${WIDTH} ${HEIGHT}" aria-hidden="true" focusable="false">${body}</svg>`;
+    const html = `<!-- Written by _tools/build-sector-figures.mjs. Edit that script, not this file. -->
+<figure class="sector-card__figure">
+<div class="sector-card__stage" role="img" aria-label="${alt}">
+${svg(backdrop)}
+${svg(draw(Infinity))}
+</div>
+<figcaption class="sector-card__caption">${caption(Infinity)}</figcaption>
+</figure>
+`;
+    writeFileSync(new URL(`${name}.html`, folder), html);
+    console.log(`wrote ${name}.html ${(html.length / 1000).toFixed(1)} KB: ${caption(Infinity)}`);
+}
