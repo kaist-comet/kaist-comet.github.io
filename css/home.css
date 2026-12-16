@@ -31,7 +31,6 @@
     --sector-border: #d5dbe4;
     --sector-title: #111;
     --sector-text: #333;
-    --sector-muted: #5c6470;
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -41,8 +40,6 @@
 }
 
 .sector-card__body {
-    display: flex;
-    flex-direction: column;
     flex-grow: 1;
     padding: 20px 22px 22px;
     background: var(--sector-surface);
@@ -63,19 +60,10 @@
 
 /* The element selector outranks the `body.dark-theme p` color in dark_theme.css. */
 .sector-card .sector-card__body p.sector-card__summary {
-    flex-grow: 1; /* lines up the keyword rows of neighboring cards */
     margin: 0;
     line-height: 1.6;
     text-wrap: pretty;
     color: var(--sector-text);
-}
-
-.sector-card .sector-card__body p.sector-card__keywords {
-    margin: 1.2rem 0 0;
-    font-size: 1.21rem; /* 14px */
-    line-height: 1.5;
-    text-wrap: balance;
-    color: var(--sector-muted);
 }
 
 /* ========================================
@@ -228,7 +216,6 @@
         --sector-border: #4a4a4a;
         --sector-title: #eee;
         --sector-text: #d0d0d0;
-        --sector-muted: #adb3bb;
     }
 
     body:not(.light-theme) .sector-pause,
@@ -247,7 +234,6 @@ body.dark-theme .sector-card {
     --sector-border: #4a4a4a;
     --sector-title: #eee;
     --sector-text: #d0d0d0;
-    --sector-muted: #adb3bb;
 }
 
 body.dark-theme .sector-pause,

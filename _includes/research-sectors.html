@@ -23,7 +23,6 @@ still versions in _includes/sectors/ are shown (written by _tools/build-sector-f
       <div class="sector-card__body">
         <h2 class="sector-card__title">{{ sector.title | escape }}</h2>
         <p class="sector-card__summary">{{ sector.summary | escape }}</p>
-        <p class="sector-card__keywords">{{ sector.keywords | join: ", " | escape }}</p>
       </div>
     </article>
     {% endfor %}
