@@ -370,22 +370,28 @@ def alberta(first=2006, last=2025, size=10000):
                     x, y = ten_tm(float(row["LONGITUDE"]), float(row["LATITUDE"]))
                     fires[math.floor(x / size) - west, north - math.floor(y / size)] += 1
 
-    # One character per cell: '.' outside the Forest Protection Area, otherwise July fires in base 36.
+    # One character per cell. Keep full counts beyond 'z' separately for patrol planning.
     digits = "0123456789abcdefghijklmnopqrstuvwxyz"
-    grid, most = [], 0
+    grid, overflow, most = [], [], 0
     for r in range(rows):
         line = ""
         for c in range(columns):
             center = ((west + c + 0.5) * size, (north - r + 0.5) * size)
-            protected = any(inside(center, rings) for rings in forest)
-            most = max(most, fires[c, r] if protected else 0)
-            line += digits[min(35, fires[c, r])] if protected else "."
+            if not any(inside(center, rings) for rings in forest):
+                line += "."
+                continue
+            count = fires[c, r]
+            most = max(most, count)
+            if count >= len(digits):
+                overflow.append([c, r, count])
+            line += digits[min(count, len(digits) - 1)]
         grid.append(line)
     protected = sum(ch != "." for line in grid for ch in line)
     print(f"Alberta: {sum(fires.values())} July fires, {protected} protected cells, at most {most} fires in a cell "
           f"({most / ((last - first + 1) * 31 * 12):.5f} per two hours)")
     to_cell = lambda p: (p[0] / size - west, north + 1 - p[1] / size)
-    return {"years": [first, last], "grid": grid, "border": tenths(simplify_ring([to_cell(p) for p in outline], 0.25))}
+    return {"years": [first, last], "cellKm": size / 1000, "grid": grid, "overflow": overflow,
+            "border": tenths(simplify_ring([to_cell(p) for p in outline], 0.25))}
 
 
 if __name__ == "__main__":

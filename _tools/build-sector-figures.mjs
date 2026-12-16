@@ -126,6 +126,19 @@ function checkQaoa() {
         near(sum([...chances]), 1);
         chances.forEach((p, s) => near(p, chances[31 - s])); // swapping the two sides changes nothing
     });
+    // The circuit as it is drawn, gate by gate on the state of the qubits: H, then ZZ for every edge and Rx for every node.
+    many(60, () => {
+        const edges = solvers.pairs(4).filter(() => random() < 0.6), layers = many(integer(1, 3), () => [6 * random(), 3 * random()]);
+        let state = many(32, s => [s ? 0 : 1, 0]);
+        const turned = ([a, b], angle) => [a * Math.cos(angle) - b * Math.sin(angle), a * Math.sin(angle) + b * Math.cos(angle)];
+        const onQubit = (i, mix) => { state = state.map((v, s) => mix(v, state[s ^ 1 << i], s >> i & 1)); };
+        many(5, i => onQubit(i, (v, w, bit) => [0, 1].map(k => (w[k] + (bit ? -v[k] : v[k])) / Math.SQRT2)));
+        for (const [gamma, beta] of layers) {
+            for (const [i, j] of edges) state = state.map((v, s) => turned(v, (s >> i & 1) === (s >> j & 1) ? gamma / 2 : -gamma / 2));
+            many(5, i => onQubit(i, ([a, b], [c, d]) => [a * Math.cos(beta) + d * Math.sin(beta), b * Math.cos(beta) - c * Math.sin(beta)]));
+        }
+        solvers.qaoa(solvers.allCuts(edges, 5), layers).forEach((p, s) => near(p, state[s][0] ** 2 + state[s][1] ** 2));
+    });
 }
 
 /** With costs that grow with the square of the distance, filling the table from one corner is optimal. */
@@ -166,6 +179,8 @@ function checkDiagrams() {
             assert.ok(!k || cost < steps[k - 1].circuit.cost);
             assert.equal(new Set(nodes.map(({ variable, high, low }) => `${variable} ${high} ${low}`)).size, nodes.length, 'equal nodes are shared');
             assert.equal(cost, sum(gates.map(({ controls }) => [1, 1, 5][controls.length])));
+            const turns = gates.map(({ node }) => nodes.findIndex(({ f }) => f === node));
+            assert.ok(turns.every((v, i) => v >= (i ? turns[i - 1] : 0)), 'the gates of one node after those of another');
             const byName = new Map(nodes.map(node => [node.f, node]));
             for (const { f, level, high, low } of nodes) {
                 assert.ok(high !== low);
@@ -288,6 +303,35 @@ function checkNetworks() {
     assert.ok(Math.min(...above) > 1 - 1e-9 && sum(above) / above.length < 1.1, `routes: ${sum(above) / above.length} times the optimum`);
 }
 
+/** Check what visitors see when a score is close to the target or a truck makes a single stop. */
+function checkLearningFigures() {
+    const [cuts, groups, routes] = figures['cutting-plane'].scenes;
+    const example = (make, seed) => pose(make, solvers.randomizer(seed));
+    for (const seed of [1, 3, 7]) {
+        const scene = example(cuts, seed);
+        let shown = 0;
+        for (let t = 0; t < scene.seconds; t += 0.2) {
+            const plane = scene.draw(t).split('<circle', 1)[0];
+            const lines = [...plane.matchAll(/<path d="([^"]+)" fill="none" stroke="(?:#fff|#b4c0db)"/g)].map(m => m[1]);
+            if (!lines.length) continue;
+            shown++;
+            assert.equal(new Set(lines).size, 4, 'each score bar needs a distinct candidate line');
+        }
+        assert.ok(shown > 0);
+    }
+    assert.match(example(cuts, 3).caption(10.1), /over 99%/); // 99.645% of the original gap
+    assert.match(example(groups, 27).caption(4), /model counts 0\.5 trips.*at least 3/);
+    assert.match(example(groups, 4).draw(Infinity), /<path d="M[\d. ]+L[\d. ]+M[\d. ]+L[\d. ]+" fill="none" stroke="#f4ae33"/);
+
+    // A customer with demand 9 cannot fit in a truck with capacity 8.
+    for (const make of [groups, routes]) assert.equal(make(solvers.randomizer(1616124479)), null);
+    assert.throws(() => networks.routePolicy([[0, 0], [1, 0]], [0, 9 / 8]), RangeError);
+    assert.equal(solvers.bestRoutes([[0, 1], [1, 0]], [0, 9], 8).total, Infinity);
+    assert.match(example(routes, 8).caption(Infinity), /matches the shortest/);
+    assert.match(example(routes, 62).caption(Infinity), /0\.3% longer/); // 1135.819 versus 1132.943
+    assert.match(example(routes, 72).caption(Infinity), /less than 0\.1% longer/);
+}
+
 function checkRoads() {
     for (const map of [maps.daejeon, maps.naju]) {
         const network = solvers.roadNetwork(map), { places, links } = network;
@@ -330,6 +374,12 @@ function checkTruckAndDrone() {
 }
 
 function checkPatrol() {
+    // Canadian National Fire Database, Alberta, July 2006–2025. These six counts do not fit in one base-36 digit.
+    assert.deepEqual(maps.alberta.overflow, [[32, 94, 78], [32, 96, 56], [32, 98, 67], [33, 98, 36], [35, 102, 50], [36, 116, 43]]);
+    const scene = pose(figures.mobility.scenes[2], solvers.randomizer(30)); // includes the square with 78 fires
+    assert.match(scene.alt, /\b164 of 181\b/);
+    assert.match(scene.caption(Infinity), /\b91%/);
+
     many(12, () => {
         const cells = many(49, i => [i % 7, Math.floor(i / 7)]), risk = cells.map(() => (random() < 0.5 ? integer(1, 9) : 0));
         const range = 14, { routes, seen } = solvers.planPatrol(cells, risk, 24, { range, random });
@@ -420,9 +470,13 @@ function checkRelaxations() {
         const cost = many(3, () => many(4, () => integer(5, 30))), room = load.map(row => Math.floor(0.45 * sum(row))), problem = { cost, load, room };
         const freeJobs = jobs.filter(() => random() < 0.5), freeMachines = machines.filter(() => random() < 0.5);
         const prices = many(3, () => many(4, () => 20 * random() - 12)); // reduced costs of any sign
+        jobs.forEach(j => { // some machines cannot do some jobs
+            const m = integer(0, 5);
+            if (m < 3) [cost[m][j], prices[m][j], load[m][j]] = [Infinity, Infinity, 0];
+        });
         let target = Infinity, relaxed = Infinity;
         for (let plan = 0; plan < 1 << 12; plan++) {
-            const on = (m, j) => plan >> (4 * m + j) & 1, total = c => sum(machines.flatMap(m => jobs.map(j => on(m, j) * c[m][j])));
+            const on = (m, j) => plan >> (4 * m + j) & 1, total = c => sum(machines.flatMap(m => jobs.map(j => (on(m, j) ? c[m][j] : 0))));
             const once = j => on(0, j) + on(1, j) + on(2, j) === 1, fits = m => sum(jobs.map(j => on(m, j) * load[m][j])) <= room[m];
             if (jobs.every(once) && machines.every(fits)) target = Math.min(target, total(cost));
             if (jobs.every(j => freeJobs.includes(j) || once(j)) && machines.every(m => freeMachines.includes(m) || fits(m))) relaxed = Math.min(relaxed, total(prices));
@@ -440,6 +494,13 @@ function checkRelaxations() {
         near(solvers.boundScore(steps, floor, target, 5000), sum(many(5000, k => at(k + 0.5))) / 5000 / (target - floor), 1e-3);
     });
     assert.ok(reached > 10, 'some relaxations must close the gap');
+    // A machine that cannot do any job has no loads, and must not spoil the prices of the others.
+    const idle = { cost: [[22, 11, 9, 24], [Infinity, Infinity, Infinity, Infinity], [11, 30, 9, 10]], load: [[6, 6, 2, 9], [0, 0, 0, 0], [2, 7, 5, 6]], room: [10, 14, 9] };
+    assert.equal(solvers.bestAssignment(idle), 41);
+    for (const machines of [[], [0, 1, 2]]) {
+        const steps = solvers.relaxation(idle, { jobs: [2, 3], machines }, 41, 5000);
+        assert.ok(steps.length > 1 && steps.every(({ bound }) => bound <= 41 + 1e-6));
+    }
 }
 
 /** Replays factories step by step: robots, loads and machines have to keep all the rules. */
@@ -460,8 +521,12 @@ function checkFactory() {
                 assert.ok(solvers.haul(jobs, trial) >= solvers.haul(jobs, layout), 'no exchange may help any more');
             }
         }
-        const { operations, robots, finish } = solvers.runFactory(jobs, layout, { random });
+        const { operations, robots, finish, loadedDistance } = solvers.runFactory(jobs, layout, { random });
         assert.equal(finish, Math.max(...operations.map(({ end }) => end)));
+        const midpoint = (way, t) => {
+            const x = v => v % floor.columns, y = v => Math.floor(v / floor.columns);
+            return [x, y].map(f => (f(way[t]) + f(way[t + 1])) / 2);
+        };
         for (let t = 0; t < finish; t++) {
             robots.forEach(({ way }, r) => {
                 assert.ok(way[t] === way[t + 1] || floor.beside[way[t]].includes(way[t + 1]), 'robots move one cell at a time');
@@ -469,10 +534,15 @@ function checkFactory() {
                 robots.slice(0, r).forEach(other => {
                     assert.notEqual(way[t], other.way[t], 'two robots in one cell');
                     assert.ok(way[t] !== other.way[t + 1] || way[t + 1] !== other.way[t], 'two robots change places');
+                    const [x, y] = midpoint(way, t), [u, v] = midpoint(other.way, t);
+                    assert.ok(Math.max(Math.abs(x - u), Math.abs(y - v)) >= 1, 'robots overlap while turning');
                 });
             });
         }
         const loads = robots.flatMap(({ way, loads }, r) => loads.map(load => ({ ...load, way, r })));
+        const moved = ({ way, start, end }) => way.slice(start, end).filter((v, k) => v !== way[start + k + 1]).length;
+        assert.equal(loadedDistance, sum(loads.map(moved)));
+        assert.ok(loadedDistance >= solvers.haul(jobs, layout));
         jobs.forEach((job, j) => {
             const steps = operations.filter(op => op.job === j), trips = loads.filter(load => load.job === j).sort((a, b) => a.start - b.start);
             assert.equal(trips.length, job.length);
@@ -487,6 +557,110 @@ function checkFactory() {
         many(5, m => apart(operations.filter(({ machine }) => machine === m), 'one job per machine'));
         robots.forEach((_, r) => apart(loads.filter(load => load.r === r), 'one load per robot'));
     });
+}
+
+function checkMobilityFigures() {
+    const [delivery, factory, , vendor] = figures.mobility.scenes;
+    const example = (make, seed) => pose(make, solvers.randomizer(seed));
+    assert.match(example(delivery, 3).caption(Infinity), /delivery time .*51%/);
+    const amounts = text => [...text.matchAll(/₩([\d,]+)/g)].map(m => Number(m[1].replaceAll(',', '')));
+    for (const seed of [1, 3, 4, 43, 61]) {
+        const shop = example(factory, seed);
+        const [after, before, end, start] = shop.alt.match(/\d+/g).map(Number);
+        const saved = (a, b) => Math.round(100 * (a - b) / a);
+        assert.deepEqual(shop.caption(Infinity).match(/\d+/g).map(Number), [saved(before, after), saved(start, end)]);
+
+        const scene = example(vendor, seed);
+        const totals = [5, 8, 11].map(time => {
+            const payments = amounts(scene.draw(time)), [daily] = amounts(scene.caption(time));
+            assert.ok(payments.length && sum(payments) === daily, 'all stop payments add up to the daily subsidy');
+            return daily;
+        });
+        assert.match(scene.caption(5), /profits tie/);
+        assert.deepEqual(amounts(scene.caption(Infinity)), [sum(totals)]);
+        assert.deepEqual(amounts(scene.draw(Infinity)), [], 'the final map covers all three days');
+        if (seed === 4) assert.deepEqual(amounts(scene.draw(5)).sort(), [1828, 2348]);
+    }
+}
+
+/** Finished search trees need distinct nodes. Partial relaxation scores must match the shaded area. */
+function checkAgenticFigures() {
+    const [revise, split, score] = figures.agentic.scenes;
+    const example = (make, seed) => pose(make, solvers.randomizer(seed));
+    for (const make of [revise, split]) {
+        for (const seed of [...many(20, i => i + 1), 61, 84]) {
+            const drawing = example(make, seed).draw(Infinity);
+            const nodes = [...drawing.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"([^>]*)/g)]
+                .map(([, x, y, r, rest]) => ({ at: [+x, +y], radius: +r + Number(rest.match(/stroke-width="([\d.]+)"/)?.[1] ?? 0) / 2 }));
+            assert.ok(nodes.length > 30, 'search trees must be visible');
+            nodes.forEach(({ at, radius }, i) => {
+                for (const other of nodes.slice(0, i)) assert.ok(distance(at, other.at) > radius + other.radius, 'tree nodes overlap');
+            });
+        }
+    }
+    const openingTree = example(revise, 2);
+    assert.match(openingTree.caption(Infinity), /\b171\b/);
+    assert.deepEqual([...openingTree.draw(Infinity).matchAll(/>(\d+) nodes</g)].map(m => +m[1]), [47, 25, 19]);
+
+    for (const seed of [2, 155, 178]) {
+        const scene = example(score, seed);
+        const [left, top, right] = scene.backdrop.match(/M(\d+) (\d+)H(\d+)"[^>]*stroke-dasharray/).slice(1).map(Number);
+        for (const time of [...many(40, i => scene.seconds * i / 40), Infinity]) {
+            const drawing = scene.draw(time);
+            const scores = [...drawing.matchAll(/<text [^>]*fill="([^"]+)"[^>]*>([\d.]+)<\/text>/g)];
+            // Gold marks the leader. The last white number belongs to the trial still in progress.
+            const areas = [...drawing.matchAll(/<path d="(M[\d. L]+)V([\d.]+)H[\d.]+Z" fill="([^"]+)"/g)];
+            if (scores.length) assert.ok(areas.length);
+            for (const [, path, bottom, color] of areas) {
+                const points = path.slice(1).split('L').map(point => point.split(' ').map(Number));
+                const area = sum(points.slice(1).map(([x, y], i) => (x - points[i][0]) * (bottom - y)));
+                near(+scores.findLast(m => m[1] === color)[2], area / (right - left) / (bottom - top), 0.0051);
+            }
+        }
+    }
+}
+
+/** The numbers in the captions must agree with the rendered SVG, even after thinning the curves. */
+function checkEmergingFigures() {
+    const [cut, transport, diagram] = figures.emerging.scenes;
+    const example = (make, seed) => pose(make, solvers.randomizer(seed));
+    const counts = text => text.replaceAll(',', '').match(/\d+/g).map(Number);
+    for (let seed = 1; seed <= 200; seed++) {
+        const circuit = example(cut, seed), final = circuit.draw(Infinity);
+        const bars = [...final.matchAll(/<rect [^>]*height="([\d.]+)"/g)].map(m => +m[1]);
+        near(sum(bars), 54, 0.04); // All probabilities together fill the same 100% scale.
+        near(100 * bars.at(-1) / 54, counts(circuit.caption(Infinity))[0], 0.51);
+        assert.equal((final.match(/stroke="#f4ae33"/g) ?? []).length, bars.length - 1, 'cut edges');
+
+        const plan = example(transport, seed), [quick, plain] = counts(plan.caption(Infinity));
+        const ends = time => [...plan.draw(time).matchAll(/<path d="(M[^"]+)" fill="none"/g)]
+            .map(m => m[1].split(/[ML]/).at(-1).split(' ').map(Number));
+        const [[right, standardError], [gold, restartedError]] = ends(Infinity);
+        const [left, target, limit] = plan.backdrop.match(/M(\d+) ([\d.]+)H(\d+)"[^>]*stroke-dasharray/).slice(1).map(Number);
+        near(right, limit);
+        near(gold, left + (limit - left) * quick / plain, 0.01);
+        assert.ok(standardError >= target && restartedError >= target, 'both traces must reach the dashed target');
+        const [step] = counts(plan.caption(6));
+        for (const [x] of ends(6)) near(x, left + (limit - left) * step / plain, 0.01);
+
+        const bdd = example(diagram, seed);
+        for (const time of [0, Infinity]) {
+            const drawing = bdd.draw(time);
+            const nodes = [...drawing.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="8" fill="#3d5285"/g)];
+            const branches = [...drawing.matchAll(/<path d="M[\d. ]+(C[\d. C]+)"/g)];
+            assert.equal(branches.length, 2 * nodes.length);
+            for (const [, path] of branches) {
+                // Every internal waypoint lies on a skipped level, outside any node there.
+                for (const segment of path.split('C').slice(1, -1)) {
+                    const [x, y] = segment.split(' ').slice(-2).map(Number);
+                    assert.ok(nodes.every(([, cx, cy]) => +cy !== y || Math.abs(+cx - x) >= 12));
+                }
+            }
+        }
+    }
+    assert.match(example(cut, 9).caption(Infinity), /13% at random/); // 4 of 32 assignments
+    // At step 855 the fifth cell of row four is a shade lighter than at step 850.
+    assert.match(example(transport, 57).draw(Infinity), /M86\.5 78h[^"]+"[^>]*opacity="0\.4"/);
 }
 
 /** Many random rounds of every scene: complete drawings, short captions, a steady pace. */
@@ -513,7 +687,9 @@ function checkScenes() {
     }
 }
 
-for (const check of [checkTrees, checkBlocks, checkPermutations, checkCuts, checkQaoa, checkTransport, checkDiagrams, checkRouting, checkNetworks, checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkRelaxations, checkFactory, checkScenes]) {
+for (const check of [checkTrees, checkBlocks, checkPermutations, checkCuts, checkQaoa, checkTransport, checkDiagrams, checkRouting, checkNetworks,
+    checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkRelaxations, checkFactory,
+    checkAgenticFigures, checkLearningFigures, checkEmergingFigures, checkMobilityFigures, checkScenes]) {
     check();
     console.log(`passed ${check.name}`);
 }
