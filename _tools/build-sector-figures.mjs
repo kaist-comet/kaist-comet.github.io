@@ -126,6 +126,19 @@ function checkQaoa() {
         near(sum([...chances]), 1);
         chances.forEach((p, s) => near(p, chances[31 - s])); // swapping the two sides changes nothing
     });
+    // The circuit as it is drawn, gate by gate on the state of the qubits: H, then ZZ for every edge and Rx for every node.
+    many(60, () => {
+        const edges = solvers.pairs(4).filter(() => random() < 0.6), layers = many(integer(1, 3), () => [6 * random(), 3 * random()]);
+        let state = many(32, s => [s ? 0 : 1, 0]);
+        const turned = ([a, b], angle) => [a * Math.cos(angle) - b * Math.sin(angle), a * Math.sin(angle) + b * Math.cos(angle)];
+        const onQubit = (i, mix) => { state = state.map((v, s) => mix(v, state[s ^ 1 << i], s >> i & 1)); };
+        many(5, i => onQubit(i, (v, w, bit) => [0, 1].map(k => (w[k] + (bit ? -v[k] : v[k])) / Math.SQRT2)));
+        for (const [gamma, beta] of layers) {
+            for (const [i, j] of edges) state = state.map((v, s) => turned(v, (s >> i & 1) === (s >> j & 1) ? gamma / 2 : -gamma / 2));
+            many(5, i => onQubit(i, ([a, b], [c, d]) => [a * Math.cos(beta) + d * Math.sin(beta), b * Math.cos(beta) - c * Math.sin(beta)]));
+        }
+        solvers.qaoa(solvers.allCuts(edges, 5), layers).forEach((p, s) => near(p, state[s][0] ** 2 + state[s][1] ** 2));
+    });
 }
 
 /** With costs that grow with the square of the distance, filling the table from one corner is optimal. */
@@ -166,6 +179,8 @@ function checkDiagrams() {
             assert.ok(!k || cost < steps[k - 1].circuit.cost);
             assert.equal(new Set(nodes.map(({ variable, high, low }) => `${variable} ${high} ${low}`)).size, nodes.length, 'equal nodes are shared');
             assert.equal(cost, sum(gates.map(({ controls }) => [1, 1, 5][controls.length])));
+            const turns = gates.map(({ node }) => nodes.findIndex(({ f }) => f === node));
+            assert.ok(turns.every((v, i) => v >= (i ? turns[i - 1] : 0)), 'the gates of one node after those of another');
             const byName = new Map(nodes.map(node => [node.f, node]));
             for (const { f, level, high, low } of nodes) {
                 assert.ok(high !== low);
@@ -489,6 +504,49 @@ function checkFactory() {
     });
 }
 
+/** The numbers in the captions must agree with the rendered SVG, even after thinning the curves. */
+function checkEmergingFigures() {
+    const [cut, transport, diagram] = figures.emerging.scenes;
+    const example = (make, seed) => pose(make, solvers.randomizer(seed));
+    const counts = text => text.replaceAll(',', '').match(/\d+/g).map(Number);
+    for (let seed = 1; seed <= 200; seed++) {
+        const circuit = example(cut, seed), final = circuit.draw(Infinity);
+        const bars = [...final.matchAll(/<rect [^>]*height="([\d.]+)"/g)].map(m => +m[1]);
+        near(sum(bars), 54, 0.04); // All probabilities together fill the same 100% scale.
+        near(100 * bars.at(-1) / 54, counts(circuit.caption(Infinity))[0], 0.51);
+        assert.equal((final.match(/stroke="#f4ae33"/g) ?? []).length, bars.length - 1, 'cut edges');
+
+        const plan = example(transport, seed), [quick, plain] = counts(plan.caption(Infinity));
+        const ends = time => [...plan.draw(time).matchAll(/<path d="(M[^"]+)" fill="none"/g)]
+            .map(m => m[1].split(/[ML]/).at(-1).split(' ').map(Number));
+        const [[right, standardError], [gold, restartedError]] = ends(Infinity);
+        const [left, target, limit] = plan.backdrop.match(/M(\d+) ([\d.]+)H(\d+)"[^>]*stroke-dasharray/).slice(1).map(Number);
+        near(right, limit);
+        near(gold, left + (limit - left) * quick / plain, 0.01);
+        assert.ok(standardError >= target && restartedError >= target, 'both traces must reach the dashed target');
+        const [step] = counts(plan.caption(6));
+        for (const [x] of ends(6)) near(x, left + (limit - left) * step / plain, 0.01);
+
+        const bdd = example(diagram, seed);
+        for (const time of [0, Infinity]) {
+            const drawing = bdd.draw(time);
+            const nodes = [...drawing.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="8" fill="#3d5285"/g)];
+            const branches = [...drawing.matchAll(/<path d="M[\d. ]+(C[\d. C]+)"/g)];
+            assert.equal(branches.length, 2 * nodes.length);
+            for (const [, path] of branches) {
+                // Every internal waypoint lies on a skipped level, outside any node there.
+                for (const segment of path.split('C').slice(1, -1)) {
+                    const [x, y] = segment.split(' ').slice(-2).map(Number);
+                    assert.ok(nodes.every(([, cx, cy]) => +cy !== y || Math.abs(+cx - x) >= 12));
+                }
+            }
+        }
+    }
+    assert.match(example(cut, 9).caption(Infinity), /13% at random/); // 4 of 32 assignments
+    // At step 855 the fifth cell of row four is a shade lighter than at step 850.
+    assert.match(example(transport, 57).draw(Infinity), /M86\.5 78h[^"]+"[^>]*opacity="0\.4"/);
+}
+
 /** Many random rounds of every scene: complete drawings, short captions, a steady pace. */
 function checkScenes() {
     for (const [name, { scenes }] of Object.entries(figures)) {
@@ -513,7 +571,7 @@ function checkScenes() {
     }
 }
 
-for (const check of [checkTrees, checkBlocks, checkPermutations, checkCuts, checkQaoa, checkTransport, checkDiagrams, checkRouting, checkNetworks, checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkRelaxations, checkFactory, checkScenes]) {
+for (const check of [checkTrees, checkBlocks, checkPermutations, checkCuts, checkQaoa, checkTransport, checkDiagrams, checkEmergingFigures, checkRouting, checkNetworks, checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkRelaxations, checkFactory, checkScenes]) {
     check();
     console.log(`passed ${check.name}`);
 }
