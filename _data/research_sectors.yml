@@ -3,36 +3,16 @@
 
 - title: "Agentic Operations Research"
   figure: agentic
-  summary: "LLM agents that design and refine optimization algorithms, and the theory and software tools that support them with valid bounds and solver feedback."
-  keywords:
-    - LLM agents
-    - automated algorithm design
-    - Lagrangian relaxation
-    - tools for agents
+  summary: "We build LLM agents that design, test, and refine optimization algorithms. We also develop the theory and software tools that support these agents, such as valid bounds from Lagrangian relaxation and feedback from solvers."
 
 - title: "Machine Learning for Mathematical Optimization"
   figure: cutting-plane
-  summary: "Neural networks that build routes and schedules, and that find and choose the cutting planes of exact methods."
-  keywords:
-    - Neural combinatorial optimization
-    - reinforcement learning
-    - cutting planes
-    - vehicle routing
+  summary: "We train neural networks, often with reinforcement learning, to solve combinatorial problems such as vehicle routing and scheduling. We also bring learning into exact methods, where networks find and choose the cutting planes."
 
 - title: "Emerging Computing for Optimization"
   figure: emerging
-  summary: "Quantum algorithms and circuit design for combinatorial problems, and first-order methods such as PDHG that solve large linear programs on GPUs."
-  keywords:
-    - Quantum optimization
-    - quantum circuit synthesis
-    - PDHG
-    - GPU computing
+  summary: "We study how new computing hardware can help solve optimization problems. For quantum computers, we design algorithms and circuits for combinatorial problems. For GPUs, we study first-order methods such as PDHG, which can solve large linear programs."
 
 - title: "Mobility, Logistics, and Manufacturing"
   figure: mobility
-  summary: "Delivery, air mobility, wildfire monitoring, food access, and pricing; in factories, scheduling, production planning, robot routing, and layout optimization."
-  keywords:
-    - Truck-drone delivery
-    - wildfire monitoring
-    - food access
-    - smart manufacturing
+  summary: "We solve decision problems in transportation, logistics, and public services, including truck and drone delivery, air mobility, wildfire monitoring, food access, and pricing. In factories, we study scheduling, production planning, robot routing, and layout optimization."
