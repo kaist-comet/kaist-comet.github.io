@@ -65,6 +65,40 @@ function checkBlocks() {
     });
 }
 
+/** Permutations: one kind at a time, by average position, and in the end blocks along the diagonal. */
+function checkPermutations() {
+    let runs = 0, revealed = 0;
+    while (runs < 200) {
+        const part = many(24, j => Math.floor(j / 8)), link = k => part.map(p => +((p === k || p === k + 1) && random() < 0.4));
+        const tidy = [...many(15, i => part.map(p => +(p === Math.floor(i / 5) && random() < 0.5))), link(0), link(1)], order = solvers.shuffled(many(24, j => j), random);
+        const matrix = solvers.shuffled(tidy, random).map(row => order.map(j => row[j]));
+        if (matrix.some(row => sum(row) < 2) || many(24, j => sum(matrix.map(row => row[j]))).includes(0)) continue;
+        runs++;
+        const found = solvers.findBlocks(matrix, 0.45).at(-1), permuted = solvers.permuteIntoBlocks(matrix, found);
+        if (!permuted) continue;
+        revealed++;
+        const { steps, order: along } = permuted, key = k => (k === steps.length - 1 || k % 2 === 0 ? 'rows' : 'columns');
+        steps.forEach((step, k) => {
+            for (const [list, size] of [[step.rows, 17], [step.columns, 24]]) assert.deepEqual([...list].sort((a, b) => a - b), many(size, i => i), 'a permutation');
+            if (!k) return;
+            const other = key(k) === 'rows' ? 'columns' : 'rows';
+            assert.deepEqual(step[other], steps[k - 1][other], 'rows and columns do not move together');
+            if (k === steps.length - 1) return;
+            const mean = step[key(k)].map(v => { const at = step[other].flatMap((u, p) => ((other === 'columns' ? matrix[v][u] : matrix[u][v]) ? [p] : [])); return sum(at) / at.length; });
+            assert.ok(mean.every((v, p) => !p || v >= mean[p - 1] - 1e-9), 'sorted by the average position of the entries');
+        });
+        // The finished picture: boxes along the diagonal hold all entries except those of the relaxed rows at the bottom.
+        const { rows, columns } = steps.at(-1);
+        let [down, across] = [0, 0];
+        for (const { rows: { length: high }, columns: { length: wide } } of along.map(b => found.blocks[b])) {
+            rows.slice(down, down + high).forEach(i => columns.forEach((j, p) => assert.ok(!matrix[i][j] || (p >= across && p < across + wide), 'outside the block')));
+            [down, across] = [down + high, across + wide];
+        }
+        assert.deepEqual([...rows.slice(down)].sort(), [...found.relaxed].sort(), 'relaxed rows at the bottom');
+    }
+    assert.ok(revealed > 0.4 * runs, `permutations reveal the blocks in ${revealed} of ${runs} matrices`);
+}
+
 function checkCuts() {
     let runs = 0;
     while (runs < 1500) {
@@ -479,7 +513,7 @@ function checkScenes() {
     }
 }
 
-for (const check of [checkTrees, checkBlocks, checkCuts, checkQaoa, checkTransport, checkDiagrams, checkRouting, checkNetworks, checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkRelaxations, checkFactory, checkScenes]) {
+for (const check of [checkTrees, checkBlocks, checkPermutations, checkCuts, checkQaoa, checkTransport, checkDiagrams, checkRouting, checkNetworks, checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkRelaxations, checkFactory, checkScenes]) {
     check();
     console.log(`passed ${check.name}`);
 }
