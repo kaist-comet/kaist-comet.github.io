@@ -221,6 +221,83 @@ function checkPayments() {
     assert.ok(paid > 15, `only ${paid} days with payments were tested`);
 }
 
+/** Relaxations against all 0-1 plans: exact subproblems, and bounds that never exceed the optimum. */
+function checkRelaxations() {
+    let reached = 0;
+    many(60, () => {
+        const jobs = many(4, j => j), machines = [0, 1, 2], load = many(3, () => many(4, () => integer(2, 9)));
+        const cost = many(3, () => many(4, () => integer(5, 30))), room = load.map(row => Math.floor(0.45 * sum(row))), problem = { cost, load, room };
+        const freeJobs = jobs.filter(() => random() < 0.5), freeMachines = machines.filter(() => random() < 0.5);
+        const prices = many(3, () => many(4, () => 20 * random() - 12)); // reduced costs of any sign
+        let target = Infinity, relaxed = Infinity;
+        for (let plan = 0; plan < 1 << 12; plan++) {
+            const on = (m, j) => plan >> (4 * m + j) & 1, total = c => sum(machines.flatMap(m => jobs.map(j => on(m, j) * c[m][j])));
+            const once = j => on(0, j) + on(1, j) + on(2, j) === 1, fits = m => sum(jobs.map(j => on(m, j) * load[m][j])) <= room[m];
+            if (jobs.every(once) && machines.every(fits)) target = Math.min(target, total(cost));
+            if (jobs.every(j => freeJobs.includes(j) || once(j)) && machines.every(m => freeMachines.includes(m) || fits(m))) relaxed = Math.min(relaxed, total(prices));
+        }
+        assert.equal(solvers.bestAssignment(problem), target);
+        near(solvers.solveRelaxed(problem, prices, freeJobs, freeMachines).value, relaxed);
+        if (target === Infinity) return;
+        const steps = solvers.relaxation(problem, { jobs: freeJobs, machines: freeMachines }, target, 5000), floor = steps[0].bound - 1;
+        steps.forEach(({ used, bound }, i) => {
+            assert.ok(bound <= target + 1e-6, 'a lower bound may not exceed the optimum');
+            assert.ok(!i || (used > steps[i - 1].used && bound >= steps[i - 1].bound));
+        });
+        reached += steps.at(-1).bound > target - 1e-6;
+        const at = effort => steps.reduce((best, { used, bound }) => (used <= effort ? bound - floor : best), 0);
+        near(solvers.boundScore(steps, floor, target, 5000), sum(many(5000, k => at(k + 0.5))) / 5000 / (target - floor), 1e-3);
+    });
+    assert.ok(reached > 10, 'some relaxations must close the gap');
+}
+
+/** Replays factories step by step: robots, loads and machines have to keep all the rules. */
+function checkFactory() {
+    const { floor } = solvers, docks = [...floor.homes, ...floor.stock, ...floor.slots], open = floor.aisle.flatMap((aisle, v) => (aisle || docks.includes(v) ? [v] : []));
+    for (const v of open) for (const u of floor.beside[v]) assert.ok(floor.beside[u].includes(v) && [1, floor.columns].includes(Math.abs(u - v)));
+    many(150, () => {
+        const jobs = many(integer(3, 5), () => solvers.shuffled([0, 1, 2, 3, 4], random).slice(0, 3).map(machine => ({ machine, time: integer(6, 11) })));
+        const layouts = solvers.improveLayout(jobs, solvers.shuffled([0, 1, 2, 3, 4, 5], random).slice(0, 5)), layout = layouts.at(-1);
+        layouts.forEach((slots, i) => {
+            assert.equal(new Set(slots).size, 5, 'one machine per slot');
+            assert.ok(!i || solvers.haul(jobs, slots) < solvers.haul(jobs, layouts[i - 1]));
+        });
+        for (let a = 0; a < 5; a++) {
+            for (let slot = 0; slot < 6; slot++) {
+                const trial = layout.map(v => (v === slot ? layout[a] : v));
+                trial[a] = slot;
+                assert.ok(solvers.haul(jobs, trial) >= solvers.haul(jobs, layout), 'no exchange may help any more');
+            }
+        }
+        const { operations, robots, finish } = solvers.runFactory(jobs, layout, { random });
+        assert.equal(finish, Math.max(...operations.map(({ end }) => end)));
+        for (let t = 0; t < finish; t++) {
+            robots.forEach(({ way }, r) => {
+                assert.ok(way[t] === way[t + 1] || floor.beside[way[t]].includes(way[t + 1]), 'robots move one cell at a time');
+                assert.ok(open.includes(way[t]));
+                robots.slice(0, r).forEach(other => {
+                    assert.notEqual(way[t], other.way[t], 'two robots in one cell');
+                    assert.ok(way[t] !== other.way[t + 1] || way[t + 1] !== other.way[t], 'two robots change places');
+                });
+            });
+        }
+        const loads = robots.flatMap(({ way, loads }, r) => loads.map(load => ({ ...load, way, r })));
+        jobs.forEach((job, j) => {
+            const steps = operations.filter(op => op.job === j), trips = loads.filter(load => load.job === j).sort((a, b) => a.start - b.start);
+            assert.equal(trips.length, job.length);
+            steps.forEach(({ machine, delivered, start, end }, k) => {
+                const { way, start: picked, end: dropped } = trips[k], from = k ? floor.slots[layout[job[k - 1].machine]] : floor.stock[j % 2];
+                assert.ok(machine === job[k].machine && end - start === job[k].time && delivered === dropped && start >= dropped);
+                assert.ok(picked - 1 >= (k ? steps[k - 1].end : 0), 'a job may leave only when it is done');
+                assert.ok(way[picked - 1] === from && way[picked] === from && way[dropped] === floor.slots[layout[machine]]);
+            });
+        });
+        const apart = (list, name) => list.sort((a, b) => a.start - b.start).forEach((op, i) => assert.ok(!i || op.start >= list[i - 1].end, name));
+        many(5, m => apart(operations.filter(({ machine }) => machine === m), 'one job per machine'));
+        robots.forEach((_, r) => apart(loads.filter(load => load.r === r), 'one load per robot'));
+    });
+}
+
 /** Many random rounds of every scene: complete drawings, short captions, a steady pace. */
 function checkScenes() {
     for (const [name, { scenes }] of Object.entries(figures)) {
@@ -245,7 +322,7 @@ function checkScenes() {
     }
 }
 
-for (const check of [checkTrees, checkBlocks, checkCuts, checkCircuitAndDescent, checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkScenes]) {
+for (const check of [checkTrees, checkBlocks, checkCuts, checkCircuitAndDescent, checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkRelaxations, checkFactory, checkScenes]) {
     check();
     console.log(`passed ${check.name}`);
 }

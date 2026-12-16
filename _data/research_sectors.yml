@@ -3,12 +3,12 @@
 
 - title: "Agentic Operations Research"
   figure: agentic
-  summary: "LLM agents that read an optimization model, propose decompositions and heuristics, and refine them with solver feedback."
+  summary: "LLM agents that design and refine optimization algorithms, and the theory and software tools that support them with valid bounds and solver feedback."
   keywords:
     - LLM agents
-    - algorithm design
+    - automated algorithm design
     - Lagrangian relaxation
-    - mixed-integer programming
+    - tools for agents
 
 - title: "Machine Learning for Mathematical Optimization"
   figure: cutting-plane
@@ -28,11 +28,11 @@
     - GPU computing
     - large-scale LP
 
-- title: "Mobility, Logistics, and Service Operations"
+- title: "Mobility, Logistics, and Manufacturing"
   figure: mobility
-  summary: "Putting these methods to work in truck-drone delivery, urban air mobility, wildfire monitoring, food access, shared electric vehicles, and pricing."
+  summary: "Delivery, air mobility, wildfire monitoring, food access, and pricing; in factories, scheduling, production planning, robot routing, and layout optimization."
   keywords:
     - Truck-drone delivery
-    - urban air mobility
     - wildfire monitoring
     - food access
+    - smart manufacturing
