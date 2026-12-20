@@ -5,10 +5,10 @@
 #   with its still version in _includes/sectors/.
 # id: the anchor of the sector on the Research page (/research/#id).
 # description: the longer text on the Research page. Separate paragraphs with a blank line.
-# tags: publication tag ids from _data/publication_tags.json, for "See all papers" links.
-# papers: anchor is the id of the paper's abstract button in the publication list, so the link
-#   goes to /publications/#anchor. Check that the id still exists after a CV update.
-# grants, code: shown under the description. Leave a list out to hide it.
+# tags: publication tag ids from _data/publication_tags.json. Each becomes a "Papers" link to the
+#   publication list filtered by that tag (/publications/?tag=id), so the papers stay current
+#   with the CV update. Grants are listed once, in the Projects section of the Research page.
+# code: repository links under the description. Leave it out to hide it.
 
 - title: "Agentic Operations Research"
   id: agentic
@@ -21,15 +21,6 @@
 
     Agents are only as good as the feedback they get. We therefore also develop the theory and tools behind that feedback: valid bounds from Lagrangian relaxation that tell an agent how far a solution can be from optimal, and solver feedback in a form that a language model can act on.
   tags: [llm]
-  papers:
-    - title: "Towards LLM-Driven Automation of Lagrangian Relaxation Design for Mixed-Integer Linear Programs"
-      venue: "Preprint"
-      anchor: sim_towards
-    - title: "LLM-Driven Algorithm Design for Quantum Circuit Synthesis based on Binary Decision Diagrams"
-      venue: "Transactions on Machine Learning Research, 2026"
-      anchor: sim_llm
-  grants:
-    - "AI-based Next-Generation Optimization Algorithms for Smart Logistics (NRF, 2023–2026)"
   code:
     - name: AutoLR
       url: https://github.com/syj5268/AutoLR
@@ -45,28 +36,6 @@
 
     We also bring learning into exact methods. In branch-and-cut for the capacitated vehicle routing problem, finding a violated cutting plane is itself a hard problem. NeuralSEP learns to separate rounded capacity inequalities with a graph neural network. Later work adds a test-time search that finds more and different cuts, and CombFormer uses reinforcement learning to build strengthened comb inequalities. Other work embeds a neural network that predicts routing costs inside a mixed-integer program for location-routing, or inside a genetic algorithm for hierarchical vehicle routing.
   tags: [learning]
-  papers:
-    - title: "A Neural Separation Algorithm for the Rounded Capacity Inequalities"
-      venue: "INFORMS Journal on Computing, 2024"
-      anchor: kim_neuralsep
-    - title: "RL4CO: an Extensive Reinforcement Learning for Combinatorial Optimization Benchmark"
-      venue: "KDD 2025"
-      anchor: berto_rl4co
-    - title: "PARCO: Learning Parallel Autoregressive Policies for Efficient Multi-Agent Combinatorial Optimization"
-      venue: "NeurIPS 2025"
-      anchor: berto_parco
-    - title: "Genetic Algorithms with Neural Cost Predictor for Solving Hierarchical Vehicle Routing Problems"
-      venue: "Transportation Science, 2025"
-      anchor: sobhanan_genetic
-    - title: "A Learning-Based Separation Algorithm for the Strengthened Comb Inequalities"
-      venue: "Preprint"
-      anchor: doganbas_learning
-    - title: "Neural Embedded Mixed-Integer Optimization for Location-Routing Problems"
-      venue: "Preprint"
-      anchor: kaleem_neural
-  grants:
-    - "Deep Learning Foundation Model for Combinatorial Optimization and Its Applications to Various Industrial Problems (NRF, 2024–2027)"
-    - "AI-Based Solution Methods for Stochastic Location-Routing Problems (Jungseok Logistics Foundation, 2026)"
   code:
     - name: RL4CO
       url: https://github.com/ai4co/rl4co
@@ -92,13 +61,6 @@
 
     On GPUs, we study first-order methods such as the primal-dual hybrid gradient method (PDHG). These methods need only matrix-vector products, which GPUs compute fast, so they can solve large linear programs.
   tags: [quantum]
-  papers:
-    - title: "Quantum End-to-End Learning for Contextual Combinatorial Optimization"
-      venue: "Preprint"
-      anchor: lee_quantum
-    - title: "LLM-Driven Algorithm Design for Quantum Circuit Synthesis based on Binary Decision Diagrams"
-      venue: "Transactions on Machine Learning Research, 2026"
-      anchor: sim_llm
   code:
     - name: QuantumEvo
       url: https://github.com/syj5268/Quantumevo
@@ -114,32 +76,6 @@
 
     In factories, we study scheduling with family setups, production and supply chain planning, robot routing, and layout optimization, often together with industrial partners.
   tags: [routing, air-mobility, scheduling]
-  papers:
-    - title: "The Iterative Chainlet Partitioning Algorithm for the Traveling Salesman Problem with Drone and Neural Acceleration"
-      venue: "Preprint"
-      anchor: lee_iterative
-    - title: "A Hybrid Genetic Algorithm with Type-Aware Chromosomes for Traveling Salesman Problems with Drone"
-      venue: "European Journal of Operational Research, 2024"
-      anchor: mahmoudinazlou_hybrid
-    - title: "Arc Routing Problems with Multiple Trucks and Drones: A Hybrid Genetic Algorithm"
-      venue: "Preprint"
-      anchor: sobhanan_arc
-    - title: "Repurposing Existing Helipads for Scheduled Urban Air Mobility"
-      venue: "Preprint"
-      anchor: bui_repurposing
-    - title: "Self-Supervised Job Grouping for Parallel Machine Scheduling with Family Setups"
-      venue: "IFAC MIM 2025"
-      anchor: jeong_self
-    - title: "Food Deserts in Context: How Site-Specific Factors Reshape Food Deserts Discussion"
-      venue: "npj Urban Sustainability, 2026"
-      anchor: park_food
-  grants:
-    - "Heterogeneous Collaborative Agent Routing: Theory, Algorithms, and Application to Logistics (NRF, 2026–2029)"
-    - "AI-Based Dark Factory Design and Integration Solution (NIPA, 2026–2030)"
-    - "Integrating Machine Learning Prediction and Optimization for Routing Wildfire Detection Drones (NRF, 2024–2025)"
-    - "Enhancing SCM Planning Processes through Integrated Optimization Methodologies (Samsung Electronics, 2024–2025)"
-    - "Pallet Loading Optimization System (Foundation of Korea Logistics Industry Promotion, 2025)"
-    - "Collaborative Research: Arc Routing Problems in Combined Drone/Truck Fleets (NSF, 2021–2024)"
   code:
     - name: TSPDrone.jl
       url: https://github.com/chkwon/TSPDrone.jl

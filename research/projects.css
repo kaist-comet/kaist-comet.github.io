@@ -94,19 +94,20 @@ a.abstract_button:hover {
 }
 
 /* ========================================
-   Sponsor logos (_includes/sponsor-logos.html, _data/sponsors.yml)
+   Sponsor logos (_includes/sponsor-logos.html, _data/sponsors.yml), in the Projects section
+   of the Research page
    skeleton.css sets 1rem to 11.6px at the default browser font size.
    ======================================== */
 
 .sponsors {
-    margin: 1rem 0 4rem;
+    margin: 0 0 3rem;
 }
 
 .sponsors__intro {
     max-width: 75ch;
 }
 
-.sponsors h2.sponsors__group {
+.sponsors h4.sponsors__group {
     margin: 2.4rem 0 1.2rem;
     font-family: 'Montserrat', 'Raleway', sans-serif;
     font-size: 1.3rem; /* 15px */
@@ -175,7 +176,7 @@ a.abstract_button:hover {
 }
 
 @media (prefers-color-scheme: dark) {
-    body:not(.light-theme) .sponsors h2.sponsors__group {
+    body:not(.light-theme) .sponsors h4.sponsors__group {
         color: #adb3bb;
     }
 
@@ -185,7 +186,7 @@ a.abstract_button:hover {
     }
 }
 
-body.dark-theme .sponsors h2.sponsors__group {
+body.dark-theme .sponsors h4.sponsors__group {
     color: #adb3bb;
 }
 

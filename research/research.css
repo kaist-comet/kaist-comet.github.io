@@ -104,34 +104,8 @@
     color: #5c6470;
 }
 
-.research-papers,
-.research-grants {
-    margin: 0 0 1rem;
-    padding-left: 1.6rem;
-    list-style: disc outside;
-}
-
-.research-papers li,
-.research-grants li {
-    margin-bottom: 0.6rem;
-    line-height: 1.5;
-}
-
-.research-papers__venue {
-    display: block; /* the venue goes on its own line, under the title */
-    font-size: 1.2rem;
-    font-style: italic;
-    color: #5c6470;
-}
-
-.research-sector p.research-sector__more {
-    margin: 0;
-    font-size: 1.2rem;
-    color: #5c6470;
-}
-
-/* Code: a row of small labeled links */
-.research-code {
+/* Papers and code: rows of small labeled links */
+.research-links {
     display: flex;
     flex-wrap: wrap;
     gap: 0.6rem;
@@ -140,11 +114,11 @@
     list-style: none;
 }
 
-.research-code li {
+.research-links li {
     margin: 0;
 }
 
-.research-code a {
+.research-links a {
     display: inline-block;
     padding: 0.2rem 0.9rem;
     border: 1px solid #c4ccd8;
@@ -154,8 +128,8 @@
     text-decoration: none;
 }
 
-.research-code a:hover,
-.research-code a:focus {
+.research-links a:hover,
+.research-links a:focus {
     border-color: currentColor;
 }
 
@@ -167,13 +141,9 @@
     margin-bottom: 3rem;
 }
 
-p.research-support {
-    margin-bottom: 1.6rem;
-}
-
 p.research-credits {
     max-width: 100ch;
-    margin: 0 0 3rem;
+    margin: -2rem 0 4rem; /* right under the figures */
     font-size: 1.04rem; /* 12px */
     line-height: 1.5;
     color: #5c6470;
@@ -198,13 +168,11 @@ p.research-credits a {
     }
 
     body:not(.light-theme) .research-sector__label,
-    body:not(.light-theme) .research-papers__venue,
-    body:not(.light-theme) .research-sector p.research-sector__more,
     body:not(.light-theme) p.research-credits {
         color: #adb3bb;
     }
 
-    body:not(.light-theme) .research-code a {
+    body:not(.light-theme) .research-links a {
         border-color: #555;
     }
 }
@@ -218,13 +186,11 @@ body.dark-theme .research-sector + .research-sector {
 }
 
 body.dark-theme .research-sector__label,
-body.dark-theme .research-papers__venue,
-body.dark-theme .research-sector p.research-sector__more,
 body.dark-theme p.research-credits {
     color: #adb3bb;
 }
 
-body.dark-theme .research-code a {
+body.dark-theme .research-links a {
     border-color: #555;
 }
 

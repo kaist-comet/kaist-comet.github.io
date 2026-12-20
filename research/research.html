@@ -3,17 +3,19 @@ layout: page
 title: Research
 permalink: /research/
 tags: menu
-weight: 2
+weight: 4
 ---
 {% comment %}
 One section per research sector. Content lives in _data/research_sectors.yml, the same file
 as the home page cards. The figures are the home page figures: css/home.css styles them and
 lib/sector-figures.js plays them, so this page keeps the .research-sectors and .sector-card
 class names that the script looks for.
+The page ends with the Projects section: sponsor logos and the grant list.
 {% endcomment %}
 
 <link rel="stylesheet" href="/css/home.css">
 <link rel="stylesheet" href="/research/research.css">
+<link rel="stylesheet" href="/research/projects.css">
 
 <p class="research-intro">
 We develop computational optimization methods for large-scale decision problems in transportation, logistics, mobility, manufacturing, and service operations.
@@ -27,6 +29,7 @@ Here are the areas we currently work on.
       {% for sector in site.data.research_sectors %}
       <a href="#{{ sector.id }}">{{ sector.title | escape }}</a>
       {% endfor %}
+      <a href="#projects">Projects</a>
     </nav>
     <button type="button" class="sector-pause" aria-label="Pause the figures" hidden>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
@@ -50,33 +53,20 @@ Here are the areas we currently work on.
         {{ sector.description | markdownify }}
       </div>
 
-      {% if sector.papers %}
-      <h3 class="research-sector__label">Selected papers</h3>
-      <ul class="research-papers">
-        {% for paper in sector.papers %}
-        <li><a href="/publications/#{{ paper.anchor }}">{{ paper.title | escape }}</a>{% if paper.venue %} <span class="research-papers__venue">{{ paper.venue | escape }}</span>{% endif %}</li>
-        {% endfor %}
-      </ul>
+      {% comment %} Papers come from the publication list, which the CV update writes: each link
+      opens it filtered by one tag of _data/publication_tags.json. {% endcomment %}
       {% if sector.tags %}
-      <p class="research-sector__more">See all papers tagged
-        {% assign first = true %}
-        {% for group in site.data.publication_tags.groups %}{% for tag in group.tags %}{% if sector.tags contains tag.id %}{% unless first %}, {% endunless %}<a href="/publications/?tag={{ tag.id }}">{{ tag.label | escape }}</a>{% assign first = false %}{% endif %}{% endfor %}{% endfor %}
-      </p>
-      {% endif %}
-      {% endif %}
-
-      {% if sector.grants %}
-      <h3 class="research-sector__label">Grants</h3>
-      <ul class="research-grants">
-        {% for grant in sector.grants %}
-        <li>{{ grant | escape }}</li>
-        {% endfor %}
+      <h3 class="research-sector__label">Papers</h3>
+      <ul class="research-links">
+        {% for group in site.data.publication_tags.groups %}{% for tag in group.tags %}{% if sector.tags contains tag.id %}
+        <li><a href="/publications/?tag={{ tag.id }}" title="{{ tag.description | escape }}">{{ tag.label | escape }}</a></li>
+        {% endif %}{% endfor %}{% endfor %}
       </ul>
       {% endif %}
 
       {% if sector.code %}
       <h3 class="research-sector__label">Code</h3>
-      <ul class="research-code">
+      <ul class="research-links">
         {% for repo in sector.code %}
         <li><a href="{{ repo.url }}">{{ repo.name | escape }}</a></li>
         {% endfor %}
@@ -88,6 +78,15 @@ Here are the areas we currently work on.
 </section>
 
 <script type="module" src="/lib/sector-figures.js"></script>
+
+<p class="research-credits">
+  The figures show simulations on selected optimization problems.
+  Map data: roads, rivers, shops and district offices ©&nbsp;<a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>;
+  wildfires from the Canadian National Fire Database, Natural Resources Canada; Forest Protection Area, Government of Alberta;
+  Korean district borders from Statistics Korea (SGIS) via <a href="https://github.com/vuski/admdongkor">admdongkor</a>, CC BY 4.0;
+  population from the Korean Ministry of the Interior and Safety.
+  Vehicles, customers, payments and factories are simulated.
+</p>
 
 <h1 id="expertise">Areas of Expertise</h1>
 <ul class="research-expertise">
@@ -114,16 +113,12 @@ Here are the areas we currently work on.
   <li><strong>Open-Source Software:</strong> Julia and Python packages for vehicle routing, robust shortest paths, and traffic equilibrium, listed on the <a href="/code/">Code</a> page.</li>
 </ul>
 
-<p class="research-support">
-Our research is supported by the National Research Foundation of Korea, industry partners, and other sponsors.
-See the <a href="/projects/">Projects</a> page for our sponsors and grants.
-</p>
-
-<p class="research-credits">
-  The figures show simulations on selected optimization problems.
-  Map data: roads, rivers, shops and district offices ©&nbsp;<a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>;
-  wildfires from the Canadian National Fire Database, Natural Resources Canada; Forest Protection Area, Government of Alberta;
-  Korean district borders from Statistics Korea (SGIS) via <a href="https://github.com/vuski/admdongkor">admdongkor</a>, CC BY 4.0;
-  population from the Korean Ministry of the Interior and Safety.
-  Vehicles, customers, payments and factories are simulated.
-</p>
+{% comment %}
+Projects: sponsor logos from _data/sponsors.yml, then the grant list that the CV update writes
+to _includes/grant_web_body.html. /projects/ redirects here.
+{% endcomment %}
+<h1 id="projects">Projects</h1>
+{% include sponsor-logos.html %}
+<div class="research-grants">
+{% include grant_web_body.html %}
+</div>

@@ -1,13 +1,13 @@
 {% comment %}
-Sponsor logos for the Projects page. Content lives in _data/sponsors.yml; styles in
-projects/projects.css. Each logo sits on a white tile, so colored logos stay readable in dark mode.
+Sponsor logos for the Projects section of the Research page. Content lives in _data/sponsors.yml; styles in
+research/projects.css. Each logo sits on a white tile, so colored logos stay readable in dark mode.
 {% endcomment %}
 
 <section class="sponsors" aria-labelledby="sponsors-heading">
-  <h1 id="sponsors-heading">Our Sponsors</h1>
+  <h3 class="likesectionHead" id="sponsors-heading">Sponsors</h3>
   <p class="sponsors__intro">We thank the agencies, companies and institutions that have supported our research.</p>
   {% for group in site.data.sponsors %}
-  <h2 class="sponsors__group">{{ group.group | escape }}</h2>
+  <h4 class="sponsors__group">{{ group.group | escape }}</h4>
   <ul class="sponsors__grid">
     {% for sponsor in group.sponsors %}
     <li class="sponsors__item">

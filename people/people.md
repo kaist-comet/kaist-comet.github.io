@@ -4,7 +4,7 @@ title: People
 permalink: /people/
 subtitle: Introduces members of the COMET Lab.
 tags: menu
-weight: 3
+weight: 2
 ---
 
 <!-- This page reads /_data/members.yml and automatically displays them. -->
