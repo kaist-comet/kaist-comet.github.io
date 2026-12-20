@@ -1,12 +1,13 @@
 // Checks of the Energy Systems and Electricity Markets figure (lib/areas/energy.js). The storage
 // schedule is held against an exact dynamic program, the bargained price against a search of the
-// Nash product, the words of the figure against its drawing, and the dots on the line against
-// their pace. Run by build-sector-figures.mjs and check-area-figure.mjs.
+// Nash product, the words of the figure against its drawing and its round, and the dots on the
+// line against their pace and the direction of the power. Run by build-sector-figures.mjs and
+// check-area-figure.mjs.
 
 import assert from 'node:assert/strict';
 import { GOLD, opening, pose } from '../../lib/sector-drawings.js';
 import { randomizer } from '../../lib/sector-solvers.js';
-import { DOT_GAP, DOT_SPEED, figure, HOURS, nashPrice, planStorage, shareSolar, solarDay } from '../../lib/areas/energy.js';
+import { DOT_GAP, DOT_SPEED, figure, HOURS, nashPrice, planStorage, shareSolar, solarDay, TIE } from '../../lib/areas/energy.js';
 
 const sum = list => list.reduce((a, b) => a + b, 0);
 const integer = (random, low, high) => low + Math.floor(random() * (high - low + 1));
@@ -126,10 +127,13 @@ function checkBargain() {
                 assert.ok(product(p) <= product(found) * (1 + 1e-9), `round ${k}: ₩${p} gives a larger Nash product than ₩${found}`);
             }
         }
-        // A feasible but worse schedule, with less room in the EVs, has a smaller best Nash product
-        // (equal when the room was not used up).
+        // A feasible but worse schedule, with less room in the EVs, gains no more (as much when the
+        // room was not used up), so its best Nash product (G/2)² is no larger. The tie-break may trade
+        // up to TIE won per kW for a flatter schedule, and the highest feed-in and the highest draw of
+        // each price tier it flattens are at most the largest surplus and the largest deficit.
         const worse = planStorage({ ...problem, capacity: 0.7 * problem.capacity });
-        assert.ok((-worse.value / 2) ** 2 <= (gain / 2) ** 2 * (1 + 1e-9), `round ${k}: a smaller fleet gains more`);
+        const flatness = Math.max(...problem.surplus) + new Set(problem.price).size * Math.max(...problem.deficit);
+        assert.ok(-worse.value <= gain + TIE * flatness + 1e-6, `round ${k}: a smaller fleet gains more`);
     }
 }
 
@@ -142,7 +146,7 @@ const curve = (markup, color, width) => {
     return found[1].split('L').map(p => p.split(' ').map(Number));
 };
 
-/** The captions and the alt text agree with each other and with the drawing, in 30 rounds. */
+/** The captions, the alt text and the drawing agree with each other and with the solved round, in 30 rounds. */
 function checkEnergyFigure() {
     for (let seed = 1; seed <= 30; seed++) {
         const scene = pose(shareSolar, randomizer(seed)), finished = scene.draw(Infinity), { alt, backdrop } = scene;
@@ -178,6 +182,14 @@ function checkEnergyFigure() {
         assert.ok(mistCurve.length === HOURS && goldCurve.length === HOURS, `seed ${seed}: 24 hours in each curve`);
         near(top(goldCurve) / top(mistCurve), after / before, 0.05 / before * (1 + after / before) + 0.003, `seed ${seed}: drawn evening tops`);
 
+        // The same round, solved: the tags split its gain, and the words show its prices and energy.
+        const day = pose(solarDay, randomizer(seed)); // shareSolar draws nothing else at random
+        assert.deepEqual([day.homes.length, day.cars.length], [homes, cars], `seed ${seed}: not the same round`);
+        assert.equal(tags[0], Math.round(day.gain / 2), `seed ${seed}: the tags split the gain of the round`);
+        assert.deepEqual([feedIn, offer, grid], [day.feedIn, Math.round(day.offer), day.evening], `seed ${seed}: the prices of the round`);
+        assert.deepEqual(alt.match(/buy ([\d.]+) kWh .* sell ([\d.]+) kWh/).slice(1), [day.stored, day.delivered].map(v => v.toFixed(1)), `seed ${seed}: the energy of the round`);
+        assert.deepEqual([before, after], [day.peakBefore, day.peakAfter].map(v => Number(v.toFixed(1))), `seed ${seed}: the peaks of the round`);
+
         // One time axis: the sun stands over the chart's cursor. The EVs hold equal shares of their bands.
         let together = 0;
         for (const time of times) {
@@ -197,34 +209,90 @@ function checkEnergyFigure() {
     }
 }
 
+/** An hourly series at clock time h, as the figure plays it: linear between the middles of the hours. */
+const at = (list, h) => {
+    const u = Math.min(Math.max(h - 0.5, 0), HOURS - 1), i = Math.min(Math.floor(u), HOURS - 2);
+    return list[i] + (u - i) * (list[i + 1] - list[i]);
+};
+
 /**
- * The dots on the line glide. In a quarter second they move a fifth to two fifths of the gap
- * between them, so frames a quarter second apart show them moving forward, neither jumping nor
- * sliding backward. Every run of dots sits at x = ±speed × time (modulo the gap), so the dots line
- * up across the stretches of the line and nothing jumps where one stretch meets the next. Gold
- * dots, the EVs' power, run only beyond the last house.
+ * The power on each stretch of the line at clock time h, in kW, positive to the right: what all
+ * of the line to its right takes in. Stretch i ends at house i, and the last ones end at the EVs,
+ * which take in their charge in proportion to their bands.
+ */
+function lineFlows({ homes, cars, plan }, h) {
+    const charging = at(plan.c, h) - at(plan.d, h), band = sum(cars.map(car => car.band));
+    const homesFrom = i => sum(homes.slice(i).map(home => at(home.load, h) - at(home.solar, h)));
+    return [...homes.map((_, i) => homesFrom(i) + charging), ...cars.map((_, k) => charging * sum(cars.slice(k).map(car => car.band)) / band)];
+}
+
+/** The runs of dots in a frame: where each starts and ends, its color and gap, and where its dots sit (modulo the gap). */
+const dotRuns = markup => [...markup.matchAll(/<path d="M([\d.]+) 135H([\d.]+)" fill="none" stroke="([^"]+)"[^>]*stroke-dasharray="0 ([\d.]+)" stroke-dashoffset="([\d.]+)"/g)]
+    .map(([, x0, x1, color, gap, offset]) => ({ x0: +x0, x1: +x1, color, gap: +gap, dot: +x0 - +offset }));
+
+/** Where the houses (top 128) or the EVs (top 126) meet the line, left to right. */
+const drops = (backdrop, top) => [...backdrop.matchAll(new RegExp(`M([\\d.]+) ${top}V135`, 'g'))].map(m => Number(m[1]));
+
+/** The clock hour under the chart's cursor, or null when there is no cursor. */
+const clockOf = markup => {
+    const cursor = /<path d="M([\d.]+) 148V232"/.exec(markup);
+    return cursor ? (Number(cursor[1]) - 52) * HOURS / 404 : null;
+};
+
+/**
+ * The dots on the line glide in the direction of the power. In a quarter second they move a fifth
+ * to two fifths of the gap between them, so frames a quarter second apart show them moving
+ * forward, neither jumping nor sliding backward. From each frame to the next, 0.02 s later, every
+ * run of dots must advance with the sign of its stretch's flow, worked out here from the round:
+ * right where the power goes right. At night only the grid supplies the homes, so every dot moves
+ * right. Every run sits at x = ±speed × time (modulo the gap), so the dots line up across the
+ * stretches. When the EVs' power is drawn, gold, it runs from the last house to every EV, and only there.
  */
 function checkDots() {
     const step = DOT_SPEED / 4;
     assert.ok(step >= DOT_GAP / 5 && step <= 0.4 * DOT_GAP, `dots move ${step} units a quarter second, ${DOT_GAP} units apart`);
-    const off = (a, b) => Math.abs((((a - b) % DOT_GAP) + 1.5 * DOT_GAP) % DOT_GAP - DOT_GAP / 2); // distance modulo the gap
+    const wrap = v => ((v % DOT_GAP) + 1.5 * DOT_GAP) % DOT_GAP - DOT_GAP / 2; // a distance modulo the gap, within half a gap
+    const lag = 0.02, sure = 0.1; // seconds from one frame to the next; kW of flow whose direction is sure
+    const tally = { right: 0, left: 0, night: 0 };
     for (let seed = 1; seed <= 5; seed++) {
-        const scene = pose(shareSolar, randomizer(seed));
-        for (let time = 0; time < 8.8; time += 0.1) {
-            const runs = [...scene.draw(time).matchAll(/<path d="M([\d.]+) 135H([\d.]+)" fill="none" stroke="([^"]+)"[^>]*stroke-dasharray="0 ([\d.]+)" stroke-dashoffset="([\d.]+)"/g)]
-                .map(([, x0, x1, color, gap, offset]) => ({ x0: +x0, x1: +x1, color, gap: +gap, dot: +x0 - +offset }));
-            assert.ok(runs.length, `seed ${seed}: no dots at ${time.toFixed(1)} s`);
-            for (const { gap, dot } of runs) {
-                assert.equal(gap, DOT_GAP);
-                const moved = DOT_SPEED * time;
-                assert.ok(Math.min(off(dot, moved), off(dot, -moved)) < 0.03, `seed ${seed}: dots out of step at ${time.toFixed(1)} s`);
+        const scene = pose(shareSolar, randomizer(seed)), day = pose(solarDay, randomizer(seed)); // the same round
+        const houses = drops(scene.backdrop, 128), cars = drops(scene.backdrop, 126), ends = [...houses, ...cars];
+        assert.deepEqual([houses.length, cars.length], [day.homes.length, day.cars.length], `seed ${seed}: not the same round`);
+        const lot = cars.map((x, k) => [k ? cars[k - 1] : houses.at(-1), x]); // the stretches of the EVs' power
+        let before = null; // the frame lag seconds earlier: its time, clock and runs of dots
+        for (let n = 0; n * lag < 8.7; n++) {
+            const time = n * lag, markup = scene.draw(time), runs = dotRuns(markup), h = clockOf(markup), when = ` at ${time.toFixed(2)} s`;
+            assert.ok(runs.length, `seed ${seed}: no dots${when}`);
+            const gold = runs.filter(run => run.color === GOLD).map(run => [run.x0, run.x1]);
+            if (gold.length) assert.deepEqual(gold, lot, `seed ${seed}: the EVs' power does not reach every EV${when}`);
+            for (const run of runs) {
+                const i = ends.indexOf(run.x1);
+                assert.ok(run.gap === DOT_GAP && i >= 0 && (run.color === GOLD) === (i >= houses.length), `seed ${seed}: dots on a stretch ending at ${run.x1}${when}`);
             }
-            const gold = runs.filter(run => run.color === GOLD), white = runs.filter(run => run.color !== GOLD);
-            if (gold.length && white.length) {
-                assert.ok(Math.min(...gold.map(run => run.x0)) >= Math.max(...white.map(run => run.x1)) - 0.01, `seed ${seed}: gold dots among the homes`);
+            const flows = before && before.h !== null && h !== null ? [lineFlows(day, before.h), lineFlows(day, h)] : null;
+            for (const run of before ? before.runs : []) {
+                const i = ends.indexOf(run.x1), moved = DOT_SPEED * before.time;
+                const twin = runs.find(other => other.x0 === run.x0 && other.x1 === run.x1), advance = twin && wrap(twin.dot - run.dot);
+                if (twin && before.h !== null && before.h < 5) { // no sun, and the EVs are empty
+                    assert.ok(Math.abs(advance - DOT_SPEED * lag) < 0.03, `seed ${seed}: at night the dots before x = ${run.x1} move ${advance.toFixed(2)} units in ${lag} s${when}`);
+                    tally.night++;
+                }
+                const [then, now] = flows ? flows.map(list => list[i]) : [0, 0];
+                if (!twin || Math.abs(then) < sure || Math.abs(now) < sure || Math.sign(then) !== Math.sign(now)) {
+                    // No sure direction: the dots must still line up with one of the two.
+                    assert.ok(Math.min(Math.abs(wrap(run.dot - moved)), Math.abs(wrap(run.dot + moved))) < 0.03, `seed ${seed}: dots out of step${when}`);
+                    continue;
+                }
+                const way = Math.sign(now);
+                assert.ok(Math.abs(advance - way * DOT_SPEED * lag) < 0.03,
+                    `seed ${seed}: the dots before x = ${run.x1} move ${advance.toFixed(2)} units in ${lag} s, but the power moves ${way > 0 ? 'right' : 'left'}${when}`);
+                assert.ok(Math.abs(wrap(run.dot - way * moved)) < 0.03, `seed ${seed}: dots out of step${when}`);
+                tally[way > 0 ? 'right' : 'left']++;
             }
+            before = { time, h, runs };
         }
     }
+    assert.ok(tally.right > 6000 && tally.left > 3000 && tally.night > 1000, `too few runs of dots checked: ${JSON.stringify(tally)}`);
 }
 
 /** The still: its numbers, and facts of its drawing: two equal tags, 8 houses, 3 EVs. */
