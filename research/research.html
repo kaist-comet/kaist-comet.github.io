@@ -6,11 +6,14 @@ tags: menu
 weight: 4
 ---
 {% comment %}
-One section per research sector. Content lives in _data/research_sectors.yml, the same file
-as the home page cards. The figures are the home page figures: css/home.css styles them and
-lib/sector-figures.js plays them, so this page keeps the .research-sectors and .sector-card
-class names that the script looks for.
-The page ends with the Projects section: sponsor logos and the grant list.
+The Research page, in four parts:
+1. A summary list of all areas, which is also the table of contents.
+2. Current Research Focus: one section per sector of _data/research_sectors.yml, the same file
+   as the home page cards. The figures are the home page figures: css/home.css styles them and
+   lib/sector-figures.js plays them, so this part keeps the .research-sectors and .sector-card
+   class names and the .sector-pause button that the script looks for.
+3. Other Research Areas: one card per area of _data/research_other_areas.yml.
+4. Projects: sponsor logos and the grant list.
 {% endcomment %}
 
 <link rel="stylesheet" href="/css/home.css">
@@ -20,17 +23,37 @@ The page ends with the Projects section: sponsor logos and the grant list.
 <p class="research-intro">
 We develop computational optimization methods for large-scale decision problems in transportation, logistics, mobility, manufacturing, and service operations.
 Our toolbox combines exact optimization algorithms, heuristics, machine learning, large language models, and quantum computing.
-Here are the areas we currently work on.
+The list below summarizes our current research focus, the other areas we have worked on, and our projects.
 </p>
 
-<section class="research-sectors research-page" aria-label="Current research focus">
-  <div class="research-toolbar">
-    <nav class="research-toc" aria-label="Research areas on this page">
+<nav class="research-summary" aria-label="Research areas on this page">
+  <div class="research-summary__group research-summary__group--current">
+    <p class="research-summary__label"><a href="#current">Current Research Focus</a></p>
+    <ul>
       {% for sector in site.data.research_sectors %}
-      <a href="#{{ sector.id }}">{{ sector.title | escape }}</a>
+      <li><a href="#{{ sector.id }}">{{ sector.title | escape }}</a><span class="research-summary__brief">{{ sector.brief | escape }}</span></li>
       {% endfor %}
-      <a href="#projects">Projects</a>
-    </nav>
+    </ul>
+  </div>
+  <div class="research-summary__group research-summary__group--other">
+    <p class="research-summary__label"><a href="#other">Other Research Areas</a></p>
+    <ul>
+      {% for area in site.data.research_other_areas %}
+      <li><a href="#{{ area.id }}">{{ area.title | escape }}</a><span class="research-summary__brief">{{ area.brief | escape }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="research-summary__group research-summary__group--projects">
+    <p class="research-summary__label"><a href="#projects">Projects</a></p>
+    <ul>
+      <li><a href="#projects">Sponsors and Grants</a><span class="research-summary__brief">The agencies and companies that fund our research</span></li>
+    </ul>
+  </div>
+</nav>
+
+<section class="research-sectors research-page" aria-labelledby="current">
+  <div class="sector-heading">
+    <h1 id="current">Current Research Focus</h1>
     <button type="button" class="sector-pause" aria-label="Pause the figures" hidden>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
         <path class="sector-pause__bars" d="M3.5 2h3v12h-3zM9.5 2h3v12h-3z"/>
@@ -52,26 +75,7 @@ Here are the areas we currently work on.
       <div class="research-sector__description">
         {{ sector.description | markdownify }}
       </div>
-
-      {% comment %} Papers come from the publication list, which the CV update writes: each link
-      opens it filtered by one tag of _data/publication_tags.json. {% endcomment %}
-      {% if sector.tags %}
-      <h3 class="research-sector__label">Papers</h3>
-      <ul class="research-links">
-        {% for group in site.data.publication_tags.groups %}{% for tag in group.tags %}{% if sector.tags contains tag.id %}
-        <li><a href="/publications/?tag={{ tag.id }}" title="{{ tag.description | escape }}">{{ tag.label | escape }}</a></li>
-        {% endif %}{% endfor %}{% endfor %}
-      </ul>
-      {% endif %}
-
-      {% if sector.code %}
-      <h3 class="research-sector__label">Code</h3>
-      <ul class="research-links">
-        {% for repo in sector.code %}
-        <li><a href="{{ repo.url }}">{{ repo.name | escape }}</a></li>
-        {% endfor %}
-      </ul>
-      {% endif %}
+      {% include research-links.html tags=sector.tags code=sector.code %}
     </div>
   </article>
   {% endfor %}
@@ -88,30 +92,21 @@ Here are the areas we currently work on.
   Vehicles, customers, payments and factories are simulated.
 </p>
 
-<h1 id="expertise">Areas of Expertise</h1>
-<ul class="research-expertise">
-  <li><strong>Methods:</strong>
-    <ul>
-      <li><strong>Learning for Optimization:</strong> Neural combinatorial optimization, reinforcement learning, and learned surrogate models.</li>
-      <li><strong>Automated Algorithm Design:</strong> LLM-driven development of optimization algorithms and heuristics.</li>
-      <li><strong>Large-Scale Optimization:</strong> Mixed-integer programming, network optimization, decomposition, cutting planes, metaheuristics, and hybrid algorithms.</li>
-      <li><strong>Optimization under Uncertainty:</strong> Robust optimization, stochastic optimization, and risk-averse decision-making.</li>
-      <li><strong>Games and Strategic Decisions:</strong> Bilevel optimization, computational game theory, equilibrium models, and market design.</li>
-      <li><strong>Quantum Computing:</strong> Quantum optimization and quantum machine learning.</li>
-    </ul>
-  </li>
-  <li><strong>Applications:</strong>
-    <ul>
-      <li><strong>Routing and Logistics:</strong> Vehicle routing, last-mile delivery, truck-drone coordination, and urban logistics.</li>
-      <li><strong>Mobility and Infrastructure:</strong> Shared and electric mobility, charging infrastructure, urban air mobility, facility location, and network design.</li>
-      <li><strong>Scheduling and Operations:</strong> Manufacturing scheduling, production planning, robot routing, layout optimization, warehouse operations, and fleet coordination.</li>
-      <li><strong>Transportation Risk and Behavior:</strong> Hazardous materials transportation, traffic equilibrium, behavioral route choice, and bounded rationality.</li>
-      <li><strong>Markets and Services:</strong> Dynamic pricing, energy markets, and online advertising.</li>
-      <li><strong>Social and Environmental Planning:</strong> Food access, humanitarian logistics, and conservation planning.</li>
-    </ul>
-  </li>
-  <li><strong>Open-Source Software:</strong> Julia and Python packages for vehicle routing, robust shortest paths, and traffic equilibrium, listed on the <a href="/code/">Code</a> page.</li>
-</ul>
+<section class="research-other" aria-labelledby="other">
+  <h1 id="other">Other Research Areas</h1>
+  <p class="research-other__intro">Beyond our current focus, we have worked on the following areas, and some of this work continues.</p>
+  <div class="research-area-grid">
+    {% for area in site.data.research_other_areas %}
+    <article class="research-area" id="{{ area.id }}" aria-labelledby="{{ area.id }}-title">
+      <h2 class="research-area__title" id="{{ area.id }}-title">{{ area.title | escape }}</h2>
+      <div class="research-area__description">
+        {{ area.description | markdownify }}
+      </div>
+      {% include research-links.html tags=area.tags code=area.code %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
 
 {% comment %}
 Projects: sponsor logos from _data/sponsors.yml, then the grant list that the CV update writes

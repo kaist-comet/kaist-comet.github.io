@@ -1,0 +1,72 @@
+# Other research areas: the cards under "Other Research Areas" on the Research page
+# (research/research.html), after the four current areas of _data/research_sectors.yml.
+# They come from earlier work in the publication list, and some of them continue.
+#
+# id: the anchor of the card (/research/#id).
+# brief: one line for the summary list at the top of the Research page.
+# description: one paragraph.
+# tags: publication tag ids from _data/publication_tags.json. Each becomes a "Papers" link to the
+#   publication list filtered by that tag (/publications/?tag=id), so the papers stay current
+#   with the CV update.
+# code: repository links under the description. Leave it out to hide it.
+
+- title: "Hazardous Materials Transportation and Risk"
+  id: hazmat
+  brief: "Risk-averse routing, network design, and toll policies for hazardous materials"
+  description: |
+    Accidents in hazardous materials (hazmat) transportation are rare, but their consequences can be catastrophic, so the expected risk alone is a poor guide. We route hazmat shipments with value-at-risk, conditional value-at-risk, and spectral risk measures, which let a decision maker state how strongly to avoid rare but severe accidents. For regulators, we model road bans, time-dependent road closures, dual tolls, and the location of response teams as bilevel problems, in which an authority acts first and carriers then choose their routes. Related work covers robust network design, the equity of risk and cost, hazardous waste facility location, and medical waste collection. Much of this work was supported by Dr.&nbsp;Kwon's NSF CAREER award, and he co-edited the Handbook of OR/MS Models in Hazardous Materials Transportation.
+  tags: [hazmat, uncertainty, bilevel]
+  code:
+    - name: Hazmat Network Data
+      url: https://github.com/kaist-comet/Hazmat-Network-Data
+    - name: RobustShortestPath.jl
+      url: https://github.com/chkwon/RobustShortestPath.jl
+
+- title: "Traffic Networks and Equilibrium"
+  id: traffic
+  brief: "Dynamic user equilibrium, congestion pricing, and boundedly rational drivers"
+  description: |
+    Traffic on a road network results from many drivers choosing their routes. We model it as the equilibrium of a game, including dynamic user equilibrium, which follows traffic within a day and from day to day, and we compute congestion tolls that make the equilibrium efficient. Real drivers are often satisficing rather than optimizing: they accept any route that is good enough. We showed how much worse traffic can get in that case, which we call the price of satisficing, and how the inefficiency of equilibria changes as demand grows. Related work designs networks that stay robust against boundedly rational users, locates enforcement stations against drivers who evade them, samples multi-day activity-travel patterns from single-day surveys, and studies freight across the US–Canada border.
+  tags: [traffic, games]
+  code:
+    - name: TrafficAssignment.jl
+      url: https://github.com/chkwon/TrafficAssignment.jl
+    - name: VariationalInequality.jl
+      url: https://github.com/chkwon/VariationalInequality.jl
+    - name: Complementarity.jl
+      url: https://github.com/chkwon/Complementarity.jl
+
+- title: "Shared and Electric Mobility"
+  id: shared-ev
+  brief: "Charging station location, vehicle sharing operations, and shared ownership of autonomous vehicles"
+  description: |
+    Electric vehicles need chargers along the routes people drive. We located charging stations for long-distance trips over multiple periods, first on the Korean expressway network, then with demand that grows as chargers appear and with equitable access across regions. From multi-day activity-travel patterns, we estimated the potential market for battery electric vehicles under different charging scenarios. For sharing systems, we rebalanced free-floating electric vehicle fleets with adaptive large neighborhood search and with reinforcement learning, rebalanced bike sharing through pricing, and inferred travelers' origins and destinations from bike sharing records. For autonomous vehicles, we designed combinatorial auctions and stable matching for co-ownership, and planned how a shared autonomous electric fleet uses charging hubs.
+  tags: [shared-mobility, ev]
+  code:
+    - name: Korean Expressway Network Data
+      url: https://github.com/kaist-comet/KoreanExpressway
+    - name: DC-NY-Boston Network Data
+      url: https://github.com/kaist-comet/DC-NY-BOS-Network-Data
+    - name: FFEVSS
+      url: https://github.com/aigerimb/FFEVSS
+
+- title: "Markets, Pricing, and Advertising"
+  id: markets
+  brief: "Dynamic pricing with demand learning, online advertising, and competition in supply chains"
+  description: |
+    Firms often set prices without knowing their demand curve. We combined demand learning with dynamic pricing, for a single firm and for competing firms, using evolutionary games and state-space models. For online display advertising, we studied how publishers price impressions in competition, balance pay-per-click and pay-per-view contracts, size contracts with regret in mind, offer option contracts, and target consumer segments for new products. Earlier work applied equilibrium models to supply chains and freight networks: supply chain design, the location of a Stackelberg firm against Cournot-Nash competitors, perishable product supply chains, and retailer-supplier matching. Recent work prices expiring items for strategic buyers.
+  tags: [pricing, advertisement, games]
+
+- title: "Energy Systems and Electricity Markets"
+  id: energy
+  brief: "Peer-to-peer electricity trading, demand response, and charging hubs"
+  description: |
+    As households add solar panels and connected appliances, consumers can act together in electricity markets. We modeled electricity trading among aggregations of such prosumers with Nash bargaining, and studied how end-use consumers can aggregate to schedule their loads and share energy. We also developed a data-driven method for dynamic pricing and demand response in electric power networks, and planned the operation of grid-supported charging hubs for a fleet of shared autonomous electric vehicles.
+  tags: [energy]
+
+- title: "Optimization for Social Good"
+  id: social-good
+  brief: "Food access, conservation planning, health care, and disaster response"
+  description: |
+    Some of our work serves public goals rather than profit. Home grocery delivery is often too expensive for households in food deserts, so we proposed consolidating their orders and delivering them to neighborhood convenience stores; a recent review examines how local context changes what a food desert is. In conservation planning, we used robust optimization and modern portfolio theory to design nature reserves under sparse data and climate change. Other work compares chemotherapy treatment sequences for metastatic colorectal cancer by health and cost outcomes, studies farm subsidies and food security in a game between a government and a tobacco manufacturer, supplies gasoline to areas hit by natural disasters, and routes truck-drone fleets for humanitarian relief.
+  tags: [public-environment]
