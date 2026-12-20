@@ -18,17 +18,20 @@ const FRAME = { left: -2, right: 482, top: -2, bottom: 242 };
 const ALLOWED_PLURALS = new Set(['species', 'series']);
 const BROKEN = /NaN|undefined|Infinity|null/;
 const SOURCE_RULES = [
-    [/Math\.random/, 'Math.random'],
-    [/\bDate\b/, 'Date'],
-    [/performance\.now/, 'performance.now'],
-    [/toLocaleString\((?!'en-US')/, "toLocaleString( without 'en-US'"]
+    [/Math\.random/, 'Math.random (use the random argument)'],
+    [/\bDate\b/, 'Date (the clock makes figures differ between runs)'],
+    [/performance\.now/, 'performance.now (the clock makes figures differ between runs)'],
+    [/toLocaleString\((?!'en-US')/, "toLocaleString needs 'en-US' as its argument"]
 ];
 
 /** Throws if the source of an area figure reads the clock, uses hidden randomness or a local number format. */
 export function checkAreaSource(text) {
-    for (const [pattern, name] of SOURCE_RULES) {
-        assert.ok(!pattern.test(String(text)), `area figures must not use ${name}; numbers need toLocaleString('en-US')`);
-    }
+    String(text).split('\n').forEach((line, i) => {
+        for (const [pattern, rule] of SOURCE_RULES) {
+            const found = pattern.exec(line);
+            assert.ok(!found, `line ${i + 1}: ${rule}: ${line.trim()}`);
+        }
+    });
 }
 
 /**
@@ -105,7 +108,7 @@ export function checkScene(make, random, { area = false } = {}) {
             drawTime += performance.now() - begin;
             drawCount++;
             assert.ok(!BROKEN.test(markup + caption), `${name} at ${time} s`);
-            assert.ok(caption.length <= 72, `too long: ${caption}`);
+            assert.ok(caption.length <= 72, `${name}: too long: ${caption}`);
             if (area) {
                 checkText(name, caption, `the caption at ${time} s`);
                 largestFrame = Math.max(largestFrame, markup.length);

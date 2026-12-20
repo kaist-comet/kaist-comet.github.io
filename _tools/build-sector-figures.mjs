@@ -687,9 +687,10 @@ function checkTheChecks() {
     let calls = 0;
     rejects(broken('fickle', s => ({ ...s, alt: `${s.alt} Try ${++calls}.` })), /same seed/);
 
-    assert.throws(() => checkAreaSource('const r = Math.random();'), /Math\.random/);
-    assert.throws(() => checkAreaSource('const t = Date.now();'), /Date/);
-    assert.throws(() => checkAreaSource('n.toLocaleString()'), /en-US/);
+    assert.throws(() => checkAreaSource('const r = Math.random();'), error => /line 1: Math\.random/.test(error.message) && !/en-US/.test(error.message));
+    assert.throws(() => checkAreaSource('\nconst t = Date.now();'), error => /line 2: Date/.test(error.message) && !/en-US/.test(error.message));
+    assert.throws(() => checkAreaSource('const t = performance.now();'), error => /performance\.now/.test(error.message) && !/en-US/.test(error.message));
+    assert.throws(() => checkAreaSource('n.toLocaleString()'), /toLocaleString/);
     checkAreaSource("n.toLocaleString('en-US')");
 
     const boxes = labelBoxes('<g transform="translate(5 5)"><text x="1" y="1">skip</text></g>'
@@ -714,6 +715,7 @@ function checkScenes() {
 
 /** The figures of the Other Research Areas cards: their own checks, then the shared rules, which are stricter. */
 async function checkAreaFigures() {
+    assert.ok(slowestCurrentTry > 0, 'checkScenes must run before checkAreaFigures: the limit comes from the slowest current try');
     const limit = AREA.tryFactor * slowestCurrentTry;
     for (const [key, figure] of Object.entries(areaFigures)) {
         checkAreaSource(readFileSync(new URL(`../lib/areas/${key}.js`, import.meta.url), 'utf8'));

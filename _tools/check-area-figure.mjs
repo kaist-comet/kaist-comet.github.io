@@ -68,7 +68,9 @@ if (figure) {
     const folder = option('frames');
     if (folder) {
         attempt('frames', () => {
-            const seed = Number(option('seed') ?? figure.seed), step = Number(option('step') ?? 1);
+            const seed = Number(option('seed') ?? figure.seed);
+            assert.ok(Number.isInteger(seed) && seed >= 0, `--seed must be a non-negative integer, not ${option('seed')}`);
+            const step = Number(option('step') ?? 1);
             assert.ok(step > 0, '--step must be positive');
             const scene = pose(figure.scenes[0], randomizer(seed));
             const times = [];
