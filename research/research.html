@@ -15,7 +15,7 @@ The Research page, in four parts:
 3. Other Research Areas: one card per area of _data/research_other_areas.yml. A card has a figure
    when its area names one (figure: <key>): the still comes from _includes/sectors/<key>.html and
    lib/area-drawings.js holds the scenes that the player loads on demand. This part has a second
-   pause button.
+   pause button and its own credits for the data of its figures.
 4. Projects: sponsor logos and the grant list.
 {% endcomment %}
 
@@ -120,6 +120,14 @@ The list below summarizes our current research focus, the other areas we have wo
     </article>
     {% endfor %}
   </div>
+
+  <p class="research-credits research-credits--areas">
+    The figures show simulations on selected problems.
+    Map data: the Albany hazmat network and its population classes (2010 US Census) from the lab's <a href="https://github.com/kaist-comet/Hazmat-Network-Data">Hazmat Network Data</a> (Toumazis, Kwon and Batta, 2013);
+    the Korean expressway network and its 2011 traffic from the lab's <a href="https://github.com/kaist-comet/KoreanExpressway">KoreanExpressway data</a> (Chung and Kwon, 2015), <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>;
+    the outline of South Korea from <a href="https://www.naturalearthdata.com/">Natural Earth</a>.
+    Trips, cities, prices, homes and landscapes are simulated.
+  </p>
 </section>
 
 {% comment %}
