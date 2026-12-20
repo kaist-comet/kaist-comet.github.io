@@ -1,11 +1,12 @@
 // Checks of the hazmat figure, lib/areas/hazmat.js: its least-CVaR routes against every simple path
-// of small networks, the stored Albany network, and the captions and alt text against the drawing,
-// whose routes are checked against independent answers on the real network.
+// of small networks, the stored Albany network, the captions and alt text against the drawing, whose
+// routes are checked against independent answers on the real network, the count of route changes
+// against what a viewer sees, and the truck.
 // _tools/build-sector-figures.mjs and _tools/check-area-figure.mjs run every function in `checks`.
 
 import assert from 'node:assert/strict';
 import { albany } from '../../lib/areas/hazmat-map.js';
-import { cheapestRoute, figure, hazmatNetwork, leastCvarRoutes } from '../../lib/areas/hazmat.js';
+import { cheapestRoute, figure, hazmatNetwork, leastCvarRoutes, shownRoutes } from '../../lib/areas/hazmat.js';
 import { EMBER, GOLD, opening, pose, through, WHITE } from '../../lib/sector-drawings.js';
 import { distance, randomizer, shortestPaths } from '../../lib/sector-solvers.js';
 
@@ -134,11 +135,23 @@ function leastWorstStretch({ places, people }, from, to) {
     return Infinity;
 }
 
+/** A path's points, from its `d` attribute. */
+const pathOf = d => d.slice(1).split('L').map(point => point.split(' ').map(Number));
+
+/** The gold paths of a drawing with the stroke width given: 3 for the route of the current stop, 1.3 for traces of earlier ones. */
+const goldPaths = (markup, width) => [...markup.matchAll(/<path d="([^"]+)" fill="none" stroke="([^"]+)" stroke-width="([\d.]+)"/g)]
+    .filter(([, , color, stroke]) => color === GOLD && Number(stroke) === width).map(([, d]) => pathOf(d));
+
 /** The distance from a point to the nearest point of a path. */
-const toLine = (p, line) => Math.min(...line.slice(1).map((q, i) => {
-    const o = line[i], dx = q[0] - o[0], dy = q[1] - o[1], s = Math.min(1, Math.max(0, ((p[0] - o[0]) * dx + (p[1] - o[1]) * dy) / (dx * dx + dy * dy || 1)));
-    return Math.hypot(p[0] - o[0] - s * dx, p[1] - o[1] - s * dy);
-}));
+function toLine(p, line) {
+    let least = Infinity;
+    for (let i = 1; i < line.length; i++) {
+        const o = line[i - 1], q = line[i], dx = q[0] - o[0], dy = q[1] - o[1];
+        const s = Math.min(1, Math.max(0, ((p[0] - o[0]) * dx + (p[1] - o[1]) * dy) / (dx * dx + dy * dy || 1)));
+        least = Math.min(least, Math.hypot(p[0] - o[0] - s * dx, p[1] - o[1] - s * dy));
+    }
+    return least;
+}
 
 /** The truck in a drawing: where it stands, and how far its body (the blue box of truckIcon, at 80 percent) stays inside the frame. */
 function truckIn(markup) {
@@ -149,13 +162,24 @@ function truckIn(markup) {
     return { at: [x, y], room: Math.min(...corners.map(([cx, cy]) => Math.min(cx, cy, 480 - cx, 240 - cy))) };
 }
 
-/** The largest distance from a point of one route to the other, both ways (Hausdorff), sampled every half unit, so at most 0.25 short. */
-function hausdorff(a, b) {
-    const samples = line => [line[0], ...line.slice(1).flatMap((q, i) => {
-        const steps = Math.ceil(distance(line[i], q) / 0.5);
-        return many(steps, k => line[i].map((v, c) => v + (q[c] - v) * (k + 1) / steps));
-    })];
-    return Math.max(...samples(a).map(p => toLine(p, b)), ...samples(b).map(p => toLine(p, a)));
+/** The points of a path every half unit or closer, its corners included. */
+function samples(line) {
+    const out = [line[0]];
+    for (let i = 1; i < line.length; i++) {
+        const o = line[i - 1], q = line[i], steps = Math.ceil(distance(o, q) / 0.5);
+        for (let k = 1; k <= steps; k++) out.push([o[0] + (q[0] - o[0]) * k / steps, o[1] + (q[1] - o[1]) * k / steps]);
+    }
+    return out;
+}
+
+/**
+ * The largest distance from a point of one route to the other, both ways (Hausdorff), sampled every half unit, so
+ * at most 0.25 short. It stops as soon as the distance passes `enough`.
+ */
+function hausdorff(a, b, enough = Infinity) {
+    let far = 0;
+    for (const [one, other] of [[a, b], [b, a]]) for (const p of samples(one)) if ((far = Math.max(far, toLine(p, other))) > enough) return far;
+    return far;
 }
 
 /**
@@ -170,7 +194,7 @@ function checkCaptions() {
     const milesOf = roads => sum(roads.map(road => miles[road]));
     const worstOf = roads => Math.max(...roads.map(road => people[road]));
     const outcomes = roads => roads.map(road => ({ p: RATE * miles[road], c: people[road] }));
-    const pathOf = d => d.slice(1).split('L').map(point => point.split(' ').map(Number));
+    const tenths = text => Math.round(Number(text) * 10);
     for (const seed of many(10, i => i + 1)) {
         const scene = pose(figure.scenes[0], randomizer(seed));
         const at = time => {
@@ -218,57 +242,95 @@ function checkCaptions() {
         [shortest.roads, ...stops].map(worstOf).forEach((value, k, all) => assert.ok(!k || value <= all[k - 1], 'the worst stretch never gets worse'));
         assert.ok(worstOf(stops[3]) <= 0.6 * people[worst] && milesOf(stops[3]) <= 2.5 * milesOf(shortest.roads) && milesOf(stops[3]) >= milesOf(shortest.roads) + 0.5);
 
-        // The finished picture: the truck at the end of the cautious route, which avoids the EMBER stretch of the shortest route.
+        // The finished picture: the cautious route, which avoids the EMBER stretch of the shortest route, and the
+        // traces of earlier routes, each a route between the same two junctions.
         const end = at(Infinity);
         assert.equal(end.gold(3).length, 1, 'one gold route at the end');
         assert.deepEqual(roadsOf(end.gold(3)[0], network).roads, stops[3]);
         assert.deepEqual(end.ember, [worst], 'the shortest route\'s worst stretch shows again');
         assert.ok(!stops[3].includes(worst), 'the cautious route avoids it');
-        const closing = /^The cautious route adds (\d+\.\d) mi to avoid a stretch with ([\d,]+) people\.$/;
-        assert.match(end.caption, closing);
-        const [, added, avoided] = end.caption.match(closing);
-        near(Number(added), milesOf(stops[3]) - milesOf(shortest.roads), 0.05 + 1e-9);
-        assert.equal(avoided, peopleText(people[worst]));
-        const parked = truckIn(end.markup), route = pathOf(end.gold(3)[0]), moved = parked.room < 0.02; // moved in from the frame's edge
-        assert.ok(toLine(parked.at, route) < (moved ? 8 : 0.02) && distance(parked.at, places[to]) <= (moved ? 27 : 19.01), 'the truck stops on the route, at the destination ring');
+        for (const d of end.gold(1.3)) {
+            const { nodes } = roadsOf(d, network);
+            assert.deepEqual([nodes[0], nodes.at(-1)], [from, to], 'a trace is a route of the trip');
+        }
 
-        // The alt text: the two routes' miles and people, and how often the best route changes. Shown routes are at
-        // least 6 units apart (sampled every 2 units by the scene, so 5.75 here); a stop that brings no visible change
-        // keeps a trace within 7 units under the final route.
-        const count = text => Number(text.replaceAll(',', ''));
+        // The alt text: both routes' miles, as their roads add up, and their people. The closing caption adds the
+        // difference of those two totals, so that a reader who subtracts them gets the same number.
         const summary = /shortest route for a hazmat truck is (\d+\.\d) miles, and ([\d,]+) people.* most cautious route is (\d+\.\d) miles, and ([\d,]+) people/;
         assert.match(scene.alt, summary);
-        const [shortMiles, shortPeople, lastMiles, lastPeople] = scene.alt.match(summary).slice(1).map(count);
-        near(shortMiles, milesOf(shortest.roads), 0.05 + 1e-9);
-        near(lastMiles, milesOf(stops[3]), 0.05 + 1e-9);
-        assert.deepEqual([shortPeople, lastPeople], [people[worst], worstOf(stops[3])].map(value => Math.round(value / 100) * 100));
-        assert.match(scene.alt, /the best route changes (twice|three times)\./);
-        const changes = ['once', 'twice', 'three times'].indexOf(scene.alt.match(/the best route changes (twice|three times)\./)[1]) + 1;
-        const traces = end.gold(1.3).map(pathOf);
-        end.gold(1.3).forEach((d, i) => {
-            const { nodes } = roadsOf(d, network);
-            assert.deepEqual([nodes[0], nodes.at(-1)], [from, to]);
-            traces.slice(0, i).forEach(other => assert.ok(hausdorff(traces[i], other) > 5.74, 'traces of shown routes look different'));
-        });
-        assert.ok([traces.length, traces.length - 1].includes(changes), `${changes} changes and ${traces.length} traces`);
-        if (changes === traces.length) traces.forEach(trace => assert.ok(hausdorff(trace, route) > 5.74, 'the last stop brings a new route'));
-        else assert.ok(hausdorff(traces.at(-1), route) < 7, 'the last trace lies under the final route');
+        const [shortMiles, shortPeople, lastMiles, lastPeople] = scene.alt.match(summary).slice(1);
+        assert.deepEqual([shortMiles, lastMiles], [milesOf(shortest.roads), milesOf(stops[3])].map(value => value.toFixed(1)));
+        assert.deepEqual([shortPeople, lastPeople], [people[worst], worstOf(stops[3])].map(peopleText));
+        assert.equal(end.caption, `The cautious route adds ${((tenths(lastMiles) - tenths(shortMiles)) / 10).toFixed(1)} mi to avoid a stretch with ${shortPeople} people.`);
     }
 }
 
-/** The truck waits at the origin, drives and parks without leaving the frame, also at the four junctions within 10 units of its edge. */
+/**
+ * The rule behind the alt text's count of route changes, on straight routes as far apart as their heights: a
+ * route 6 units from the last one shown looks new, even if it leaves it only at its end, and a shown route that
+ * comes back within 6 units of one shown two or more stops before is refused.
+ */
+function checkShownRule() {
+    const line = y => [[20, y], [200, y]], bent = y => [[20, 100], [180, 100], [200, y]]; // `bent` leaves line(100) only at its end
+    const shown = (...routes) => shownRoutes([line(0), ...routes.map(route => (typeof route === 'number' ? line(route) : route))]);
+    assert.deepEqual(shown(100, 105.9, 94.1, 100), [1], 'routes within 6 units of the last one shown look the same');
+    assert.deepEqual(shown(100, 106.1, 112.2, 118.3), [1, 2, 3, 4], 'routes 6 units from the last one shown look new');
+    assert.deepEqual([shown(100, bent(106.1)), shown(100, bent(105.9))], [[1, 2], [1]], 'a route that leaves only at its end');
+    assert.deepEqual([shown(100, 110, 103.9), shown(100, 110, 94.1)], [null, null], 'a route that comes back within 6 units');
+    assert.deepEqual(shown(100, 110, 93.9), [1, 2, 3], 'a route 6 units from the one shown two stops before');
+}
+
+/**
+ * The alt text's count of route changes against what a viewer sees, over 120 rounds of one seed. After the first
+ * stop of the dial, a route counted as new is apart from every earlier route still shown as a trace (more than 5.74
+ * units here, sampled every half unit; the scene asks for 6, sampled every 2 units), and a route not counted lies over
+ * the last one shown (less than 7 units). A stop counts as new when the next stop has one more trace, or for the
+ * last stop by the alt text.
+ */
+function checkShownRoutes() {
+    const random = randomizer(1), counts = { once: 1, twice: 2, 'three times': 3 };
+    for (let round = 0; round < 120; round++) {
+        const scene = pose(figure.scenes[0], random), changes = counts[scene.alt.match(/the best route changes (once|twice|three times)\./)?.[1]];
+        assert.ok(changes >= 2, `round ${round}: the alt text should count two or three changes of route, as the null rules ask`);
+        const stops = [1, 2, 3].map(k => { // stop k with its route grown and the earlier ones faded to traces
+            const markup = scene.draw(2 + 1.5 * k + 1.2);
+            return { traces: goldPaths(markup, 1.3), route: goldPaths(markup, 3)[0] };
+        });
+        assert.equal(stops[0].traces.length, 1, `round ${round}: the first route stays as a trace`);
+        stops.forEach(({ traces, route }, i) => {
+            const counted = i < 2 ? stops[i + 1].traces.length - traces.length : changes + 1 - traces.length;
+            assert.ok(counted === 0 || counted === 1, `round ${round}: ${changes} changes in the alt text, ${traces.length} traces at stop ${i + 1}`);
+            if (counted) traces.forEach(trace => assert.ok(hausdorff(trace, route, 5.74) > 5.74, `round ${round}: stop ${i + 1} counts a change that a viewer cannot see`));
+            else assert.ok(hausdorff(traces.at(-1), route, 7) < 7, `round ${round}: stop ${i + 1} shows a change that the alt text does not count`);
+        });
+    }
+}
+
+// The most the truck is moved in from the frame's edge: 7.58 units over all 1,057 trips and every moment, found from
+// the routes' corners (in the trip from junction 55 to 66, at a road point on the left edge), plus room for rounding.
+const MOVED = 7.6;
+
+/**
+ * The truck waits at the origin, drives along the cautious route and parks at the destination ring, inside the frame.
+ * Where its body would cross the frame's edge it is moved in, by less than MOVED units; everywhere else it is on its
+ * route. Seeds 1 to 50, plus 69 and 81, which start next to the left and top edges.
+ */
 function checkTruck() {
-    // Seeds 13, 69 and 81 start next to the bottom, left and top edges; seeds 31 and 46 end next to the top and left edges.
-    for (const seed of [1, 2, 13, 31, 46, 69, 81]) {
-        const scene = pose(figure.scenes[0], randomizer(seed)), start = scene.draw(0);
-        const [x, y] = start.match(/<rect x="([-\d.]+)" y="([-\d.]+)" width="12"/).slice(1).map(Number), origin = [x + 6, y + 6];
-        if ([13, 69, 81].includes(seed)) assert.ok(truckIn(start).room < 0.02, `seed ${seed} starts next to the frame's edge`);
-        for (const time of [...many(110, i => i / 10), Infinity]) {
-            const truck = truckIn(scene.draw(time));
+    const moved = { waiting: 0, driving: 0, parked: 0 };
+    for (const seed of [...many(50, i => i + 1), 69, 81]) {
+        const scene = pose(figure.scenes[0], randomizer(seed)), end = scene.draw(Infinity), [route] = goldPaths(end, 3);
+        const [x, y] = end.match(/<rect x="([-\d.]+)" y="([-\d.]+)" width="12"/).slice(1).map(Number), origin = [x + 6, y + 6];
+        const ring = end.match(/<circle cx="([-\d.]+)" cy="([-\d.]+)" r="5.5"/).slice(1).map(Number);
+        for (const time of [0, 7.9, ...many(53, i => 8 + i / 20), Infinity]) { // waiting, then driving every 0.05 s until 10.6 s, then parked
+            const truck = truckIn(scene.draw(time)), edge = truck.room < 0.02, phase = time < 8 ? 'waiting' : time < Infinity ? 'driving' : 'parked';
             assert.ok(truck.room > -0.02, `seed ${seed}: the truck leaves the frame at ${time} s`);
-            if (time < 8) assert.ok(distance(truck.at, origin) < (truck.room < 0.02 ? 8 : 0.02), `seed ${seed}: the truck waits at the origin`);
+            const off = time < 8 ? distance(truck.at, origin) : toLine(truck.at, route);
+            assert.ok(off < (edge ? MOVED : 0.02), `seed ${seed}: the truck is ${off.toFixed(2)} units off its ${time < 8 ? 'origin' : 'route'} at ${time} s`);
+            if (phase === 'parked') assert.ok(distance(truck.at, ring) <= 19.01 + (edge ? MOVED : 0), `seed ${seed}: the truck parks at the destination ring`);
+            if (edge) moved[phase]++;
         }
     }
+    assert.ok(moved.waiting && moved.driving && moved.parked, `the truck is moved in while it waits, drives and parks: ${JSON.stringify(moved)}`);
 }
 
 /** The still, seed 4: its captions, its cautious route over the network's northern tip (junction 76), and two changes of route. */
@@ -280,4 +342,4 @@ function checkStill() {
     assert.match(still.alt, /the best route changes twice\./);
 }
 
-export const checks = [checkCvarRoutes, checkAlbanyNetwork, checkCaptions, checkTruck, checkStill];
+export const checks = [checkCvarRoutes, checkAlbanyNetwork, checkCaptions, checkShownRule, checkShownRoutes, checkTruck, checkStill];

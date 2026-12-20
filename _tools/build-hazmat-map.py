@@ -6,6 +6,8 @@
 Downloads the Albany network of the lab's hazmat studies into CACHE_FOLDER (files already there are
 reused), traces the network's own map for the drawing, and writes lib/areas/hazmat-map.js. Only needed
 when the data changes. Python standard library, plus pdftocairo, pdftotext and pdfimages from Poppler.
+Every input must have the sha256 in SHA256 below, so that a change upstream stops the build instead of
+quietly changing the data.
 
 Sources
     Albany hazmat network   Toumazis, Kwon and Batta (2013), github.com/kaist-comet/Hazmat-Network-Data:
@@ -17,15 +19,22 @@ Sources
 import collections
 import colorsys
 import csv
+import hashlib
 import json
 import math
 import re
+import shutil
 import subprocess
 import sys
 import urllib.request
 from pathlib import Path
 
 DATA = "https://raw.githubusercontent.com/kaist-comet/Hazmat-Network-Data/master/data/"
+SHA256 = {  # the inputs this script was checked with
+    "Albany-Data.csv": "76463037aee84cdf7674a9e1a600cb928bccca86a91d0fee74767a3883139b04",
+    "Albany-Network-Map.pdf": "bc0dfdfaf1ade5988b0e0a7bb1d8661750cdff0857b5bb7d8b43fe825ef901f4",
+}
+POPPLER = ("pdftocairo", "pdftotext", "pdfimages")
 CACHE = Path(sys.argv[1] if len(sys.argv) > 1 else "hazmat-map-cache")
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parent.parent / "lib" / "areas" / "hazmat-map.js"
 
@@ -37,10 +46,19 @@ GREEN, RED = "rgb(0%, 100%, 0%)", "rgb(90.194702%, 0%, 0%)"  # junction markers;
 
 
 def download(name):
+    """The file `name` of the data repository, from CACHE or downloaded into it, if its sha256 is the one in SHA256."""
     path = CACHE / name
-    if not path.exists():
+    if path.exists():
+        data, where = path.read_bytes(), f"the copy in {path}"
+    else:
         print("downloading", name)
-        path.write_bytes(urllib.request.urlopen(DATA + name, timeout=120).read())
+        data, where = urllib.request.urlopen(DATA + name, timeout=120).read(), f"the download from {DATA + name}"
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != SHA256[name]:
+        sys.exit(f"{name}: {where} has sha256 {digest}, but this script was checked with {SHA256[name]}.\n"
+                 "If the data changed on purpose, check the new file and the figure, then update SHA256.")
+    if not path.exists():
+        path.write_bytes(data)
     return path
 
 
@@ -281,6 +299,9 @@ def tenths(points):
 
 
 if __name__ == "__main__":
+    missing = [tool for tool in POPPLER if shutil.which(tool) is None]
+    if missing:
+        sys.exit(f"Missing {', '.join(missing)}, from Poppler. Install Poppler (brew install poppler, or apt install poppler-utils), then run again.")
     CACHE.mkdir(parents=True, exist_ok=True)
     pdf = download("Albany-Network-Map.pdf")
     rows = list(csv.reader(download("Albany-Data.csv").read_text().splitlines()))[1:]
