@@ -1,6 +1,7 @@
 /* Research Page
-   Content comes from _data/research_sectors.yml and _data/research_other_areas.yml via
-   research/research.html. The figures reuse the home page card styles in css/home.css.
+   Content comes from _data/research_sectors.yml, _data/research_other_areas.yml and
+   _data/research_methods.yml via research/research.html. The figures reuse the home page card
+   styles in css/home.css.
    skeleton.css sets 1rem to 11.6px at the default browser font size. */
 
 .research-intro {
@@ -14,7 +15,7 @@
 .research-summary {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "current" "other" "projects";
+    grid-template-areas: "current" "other" "methods" "projects";
     gap: 1.6rem 4rem;
     margin: 2.4rem 0 0;
     padding: 2.4rem 0 1.2rem;
@@ -22,13 +23,14 @@
     border-bottom: 1px solid #d5dbe4;
 }
 
-/* Two columns: the current areas and the projects on the left, the other areas on the right.
-   The 1fr row keeps the projects right under the current areas. */
+/* Two columns: the current areas and the methods on the left, the other areas and the projects
+   on the right. The methods start right under the current areas, and the 1fr row keeps the
+   projects right under the other areas. */
 @media (min-width: 800px) {
     .research-summary {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: auto 1fr;
-        grid-template-areas: "current other" "projects other";
+        grid-template-rows: auto auto 1fr;
+        grid-template-areas: "current other" "methods other" "methods projects";
     }
 }
 
@@ -38,6 +40,10 @@
 
 .research-summary__group--other {
     grid-area: other;
+}
+
+.research-summary__group--methods {
+    grid-area: methods;
 }
 
 .research-summary__group--projects {
@@ -69,6 +75,11 @@
     line-height: 1.35;
 }
 
+/* The methods are listed by title alone, so their lines sit closer */
+.research-summary__group--methods li {
+    margin-bottom: 0.7rem;
+}
+
 .research-summary li > a {
     font-family: 'Montserrat', 'Raleway', sans-serif;
     font-size: 1.35rem; /* 16px */
@@ -98,6 +109,7 @@
 
 .research-page h1,
 .research-other h1,
+.research-methods h1,
 h1#projects {
     scroll-margin-top: 1rem;
 }
@@ -293,6 +305,69 @@ p.research-credits.research-credits--areas {
 }
 
 /* ========================================
+   Methodologies: short summaries under a rule, in up to three columns
+   ======================================== */
+
+.research-methods {
+    margin: 0 0 4rem;
+}
+
+.research-methods__intro {
+    max-width: 75ch;
+}
+
+.research-method-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 2.8rem;
+}
+
+@media (min-width: 550px) {
+    .research-method-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1000px) {
+    .research-method-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.research-method {
+    --method-rule: #d5dbe4;
+    --method-target: #3d5285;
+    padding: 1.6rem 0 2.6rem;
+    border-top: 1px solid var(--method-rule);
+    scroll-margin-top: 1rem;
+}
+
+/* The method a summary link points at: its rule turns dark and thick, without moving the text */
+.research-method:target {
+    border-top-color: var(--method-target);
+    box-shadow: inset 0 1px 0 var(--method-target);
+}
+
+.research-method__title {
+    margin: 0 0 0.8rem;
+    font-family: 'Montserrat', 'Raleway', sans-serif;
+    font-size: 1.7rem; /* 20px */
+    font-weight: 600;
+    line-height: 1.3;
+    text-wrap: balance;
+}
+
+.research-method__summary {
+    margin: 0;
+    line-height: 1.6;
+    text-wrap: pretty;
+}
+
+.research-method .research-sector__label {
+    margin-top: 1.4rem;
+}
+
+/* ========================================
    Dark Mode: system preference, then manual toggle
    ======================================== */
 
@@ -321,6 +396,11 @@ p.research-credits.research-credits--areas {
         --area-border: #4a4a4a;
         --area-target: #8fa3c7;
     }
+
+    body:not(.light-theme) .research-method {
+        --method-rule: #4a4a4a;
+        --method-target: #8fa3c7;
+    }
 }
 
 body.dark-theme .research-summary {
@@ -348,13 +428,19 @@ body.dark-theme .research-area {
     --area-target: #8fa3c7;
 }
 
+body.dark-theme .research-method {
+    --method-rule: #4a4a4a;
+    --method-target: #8fa3c7;
+}
+
 @media print {
     .research-sector__figure {
         position: static;
     }
 
     .research-sector,
-    .research-area {
+    .research-area,
+    .research-method {
         break-inside: avoid;
     }
 }

@@ -6,8 +6,8 @@ tags: menu
 weight: 4
 ---
 {% comment %}
-The Research page, in four parts:
-1. A summary list of all areas, which is also the table of contents.
+The Research page, in five parts:
+1. A summary list of all areas and methods, which is also the table of contents.
 2. Current Research Focus: one section per sector of _data/research_sectors.yml, the same file
    as the home page cards. The figures are the home page figures: css/home.css styles them and
    lib/sector-figures.js plays them, so this part keeps the .research-sectors and .sector-card
@@ -16,7 +16,8 @@ The Research page, in four parts:
    when its area names one (figure: <key>): the still comes from _includes/sectors/<key>.html and
    lib/area-drawings.js holds the scenes that the player loads on demand. This part has a second
    pause button and its own credits for the data of its figures.
-4. Projects: sponsor logos and the grant list.
+4. Methodologies: one summary per method of _data/research_methods.yml, with Papers links.
+5. Projects: sponsor logos and the grant list.
 {% endcomment %}
 
 <link rel="stylesheet" href="/css/home.css">
@@ -26,10 +27,10 @@ The Research page, in four parts:
 <p class="research-intro">
 We develop computational optimization methods for large-scale decision problems in transportation, logistics, mobility, manufacturing, and service operations.
 Our toolbox combines exact optimization algorithms, heuristics, machine learning, large language models, and quantum computing.
-The list below summarizes our current research focus, the other areas we have worked on, and our projects.
+The list below summarizes our current research focus, the other areas we have worked on, our methodologies, and our projects.
 </p>
 
-<nav class="research-summary" aria-label="Research areas on this page">
+<nav class="research-summary" aria-label="Contents of this page">
   <div class="research-summary__group research-summary__group--current">
     <p class="research-summary__label"><a href="#current">Current Research Focus</a></p>
     <ul>
@@ -43,6 +44,14 @@ The list below summarizes our current research focus, the other areas we have wo
     <ul>
       {% for area in site.data.research_other_areas %}
       <li><a href="#{{ area.id }}">{{ area.title | escape }}</a><span class="research-summary__brief">{{ area.brief | escape }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="research-summary__group research-summary__group--methods">
+    <p class="research-summary__label"><a href="#methodologies">Methodologies</a></p>
+    <ul>
+      {% for method in site.data.research_methods %}
+      <li><a href="#{{ method.id }}">{{ method.title | escape }}</a></li>
       {% endfor %}
     </ul>
   </div>
@@ -128,6 +137,20 @@ The list below summarizes our current research focus, the other areas we have wo
     the outline of South Korea from <a href="https://www.naturalearthdata.com/">Natural Earth</a>.
     Trips, cities, prices, homes and landscapes are simulated.
   </p>
+</section>
+
+<section class="research-methods" aria-labelledby="methodologies">
+  <h1 id="methodologies">Methodologies</h1>
+  <p class="research-methods__intro">Across these areas, our work draws on the following methods.</p>
+  <div class="research-method-grid">
+    {% for method in site.data.research_methods %}
+    <article class="research-method" id="{{ method.id }}" aria-labelledby="{{ method.id }}-title">
+      <h2 class="research-method__title" id="{{ method.id }}-title">{{ method.title | escape }}</h2>
+      <p class="research-method__summary">{{ method.summary | escape }}</p>
+      {% include research-links.html tags=method.tags %}
+    </article>
+    {% endfor %}
+  </div>
 </section>
 
 {% comment %}
