@@ -12,7 +12,10 @@ The Research page, in four parts:
    as the home page cards. The figures are the home page figures: css/home.css styles them and
    lib/sector-figures.js plays them, so this part keeps the .research-sectors and .sector-card
    class names and the .sector-pause button that the script looks for.
-3. Other Research Areas: one card per area of _data/research_other_areas.yml.
+3. Other Research Areas: one card per area of _data/research_other_areas.yml. A card has a figure
+   when its area names one (figure: <key>): the still comes from _includes/sectors/<key>.html and
+   lib/area-drawings.js holds the scenes that the player loads on demand. This part has a second
+   pause button.
 4. Projects: sponsor logos and the grant list.
 {% endcomment %}
 
@@ -93,16 +96,27 @@ The list below summarizes our current research focus, the other areas we have wo
 </p>
 
 <section class="research-other" aria-labelledby="other">
-  <h1 id="other">Other Research Areas</h1>
+  <div class="sector-heading">
+    <h1 id="other">Other Research Areas</h1>
+    <button type="button" class="sector-pause" aria-label="Pause the figures" hidden>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+        <path class="sector-pause__bars" d="M3.5 2h3v12h-3zM9.5 2h3v12h-3z"/>
+        <path class="sector-pause__triangle" d="M4 1.8v12.4L14 8z"/>
+      </svg>
+    </button>
+  </div>
   <p class="research-other__intro">Beyond our current focus, we have worked on the following areas, and some of this work continues.</p>
   <div class="research-area-grid">
     {% for area in site.data.research_other_areas %}
     <article class="research-area" id="{{ area.id }}" aria-labelledby="{{ area.id }}-title">
-      <h2 class="research-area__title" id="{{ area.id }}-title">{{ area.title | escape }}</h2>
-      <div class="research-area__description">
-        {{ area.description | markdownify }}
+      {% if area.figure %}<div class="sector-card" data-figure="{{ area.figure }}">{% include sectors/{{ area.figure }}.html %}</div>{% endif %}
+      <div class="research-area__body">
+        <h2 class="research-area__title" id="{{ area.id }}-title">{{ area.title | escape }}</h2>
+        <div class="research-area__description">
+          {{ area.description | markdownify }}
+        </div>
+        {% include research-links.html tags=area.tags code=area.code %}
       </div>
-      {% include research-links.html tags=area.tags code=area.code %}
     </article>
     {% endfor %}
   </div>

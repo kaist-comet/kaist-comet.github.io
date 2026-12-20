@@ -231,17 +231,35 @@ p.research-credits a {
     --area-surface: #fff;
     --area-border: #d5dbe4;
     --area-target: #3d5285;
-    padding: 22px 24px 24px;
-    border: 1px solid var(--area-border);
+    display: flex;
+    flex-direction: column;
     border-radius: 10px;
-    background: var(--area-surface);
     scroll-margin-top: 1rem;
+}
+
+/* The figure of a card runs from edge to edge above the body */
+.research-area > .sector-card {
+    border-radius: 10px 10px 0 0;
+}
+
+.research-area__body {
+    flex-grow: 1;
+    padding: 20px 22px 22px;
+    background: var(--area-surface);
+    border: 1px solid var(--area-border);
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+}
+
+/* An area without a figure */
+.research-area__body:first-child {
+    border-top: 1px solid var(--area-border);
+    border-radius: 10px;
 }
 
 /* The card a summary link points at */
 .research-area:target {
-    border-color: var(--area-target);
-    box-shadow: 0 0 0 1px var(--area-target);
+    box-shadow: 0 0 0 2px var(--area-target);
 }
 
 .research-area__title {
@@ -261,6 +279,11 @@ p.research-credits a {
 
 .research-area .research-sector__label {
     margin-top: 1.8rem;
+}
+
+/* Credits after the area cards */
+p.research-credits.research-credits--areas {
+    margin: 1.6rem 0 0;
 }
 
 /* ========================================
