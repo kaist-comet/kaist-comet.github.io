@@ -299,6 +299,7 @@ function checkChargingFigure() {
 
         // The range: the caption, the label and the length of the battery, which is also the scale.
         const [range] = numbers(scene.caption(0));
+        assert.match(scene.caption(0), /\d\u00a0km range/, 'a no-break space keeps the range with its unit');
         const battery = tags(scene.backdrop, 'rect').find(tag => attribute(tag, 'fill') === 'none');
         assert.match(scene.backdrop, new RegExp(`>${range} km<`));
         near(Number(attribute(battery, 'width')), range * expressways.km, 0.011, 'the battery is the range at map scale:');
@@ -317,6 +318,7 @@ function checkChargingFigure() {
         const open = nodes.map(v => dots.some(tag => nodeAt(Number(attribute(tag, 'cx')), Number(attribute(tag, 'cy'))) === v));
         const words = scene.caption(scene.seconds - 0.01), stops = words.includes('one charging stop') ? 1 : numbers(words)[0];
         assert.equal(stops, leastStops(at, open, range), 'the fewest charging stops');
+        assert.match(words, /\d\u00a0km trip/, 'a no-break space keeps the trip with its unit');
         assert.equal(Math.round(at.at(-1) / 10), numbers(words).at(-1), 'the length of the trip');
         assert.match(scene.alt, new RegExp(`a ${Math.round(at.at(-1) / 10)} km trip with ${stops === 1 ? 'one charging stop' : `${stops} charging stops`}`));
 

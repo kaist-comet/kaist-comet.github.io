@@ -49,6 +49,13 @@ if (figure) {
         checkAreaSource(readFileSync(new URL(`../lib/areas/${key}.js`, import.meta.url), 'utf8'));
         console.log(`passed ${key}: source`);
     });
+    // The opening is timed cold, before the checks and rounds run the lazy one-time work.
+    let cold;
+    attempt('opening', () => {
+        const begin = performance.now();
+        opening(figure);
+        cold = performance.now() - begin;
+    });
     const { checks = [] } = await import(`./area-checks/${key}.mjs`).catch(error => { failures.push(`checks: ${error.message}`); console.log(`FAILED checks: ${error.message}`); return {}; });
     for (const check of checks) attempt(check.name, () => { check(); console.log(`passed ${key}: ${check.name}`); });
     for (const make of figure.scenes) {
@@ -58,12 +65,7 @@ if (figure) {
                 + `draw ${report.drawMean.toFixed(3)} ms, largest frame ${report.largestFrame}, backdrop ${report.largestBackdrop}, ${report.distinct} distinct`);
         });
     }
-    attempt('opening', () => {
-        const begin = performance.now();
-        opening(figure);
-        const took = performance.now() - begin;
-        console.log(`  ${key}, opening: ${took.toFixed(1)} ms${mark(took)}`);
-    });
+    if (cold !== undefined) console.log(`  ${key}, opening: ${cold.toFixed(1)} ms${mark(cold)}`);
 
     const folder = option('frames');
     if (folder) {

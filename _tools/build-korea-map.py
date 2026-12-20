@@ -15,6 +15,7 @@ Sources
 
 import collections
 import csv
+import hashlib
 import heapq
 import importlib.util
 import io
@@ -37,6 +38,7 @@ _spec.loader.exec_module(maps)
 maps.CACHE = Path(sys.argv[1] if len(sys.argv) > 1 else "korea-map-cache")  # where download() looks
 
 EXPRESSWAYS = "https://raw.githubusercontent.com/kaist-comet/KoreanExpressway/68029d8ecb7488cccbcf19f552090573bac922c4/2011/"
+NATURAL_EARTH_SHA256 = "efc59726337323058f9446210adc96673179cd344e053666ee3d28cb58ba2b05"  # ne_10m_admin_1_states_provinces.zip, as checked
 DOKDO = [(131.8697, 37.2414), (131.8644, 37.2422)]  # Dongdo and Seodo, longitude and latitude
 JEJU, ULLEUNGDO = (126.53, 33.50), (130.86, 37.50)  # a point on each island, to check that the map keeps it
 
@@ -86,6 +88,17 @@ def expressways():
     total = sum(v for i, row in enumerate(demand) for j, v in enumerate(row) if i != j)
     check(total == 961_107_328, f"{total:,} trips, not the paper's 961,107,328")
     return places, links, demand
+
+
+def natural_earth():
+    """The states and provinces file of Natural Earth, from the cache or downloaded, if its sha256 is NATURAL_EARTH_SHA256."""
+    path = maps.download("natural-earth-states.zip", maps.BORDER)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest != NATURAL_EARTH_SHA256:
+        sys.exit(f"natural-earth-states.zip: {path} (from {maps.BORDER}) has sha256 {digest}, but this script was checked with {NATURAL_EARTH_SHA256}.\n"
+                 "If Natural Earth released a new version, check the new file and the map (province count, Dokdo, Jeju, Ulleungdo), "
+                 "then update NATURAL_EARTH_SHA256. If the copy in the cache is only damaged, delete it and run again.")
+    return path
 
 
 def distances(n, links):
@@ -210,7 +223,7 @@ def korea():
     places, links, demand = expressways()
     n = len(places)
 
-    provinces = shapefile_records(maps.download("natural-earth-states.zip", maps.BORDER), "adm0_a3", "KOR")
+    provinces = shapefile_records(natural_earth(), "adm0_a3", "KOR")
     check(len(provinces) == 17, f"{len(provinces)} Korean provinces in Natural Earth, not 17")
     near_dokdo = [p for rings in provinces for ring in rings for p in ring if math.dist(p, DOKDO[0]) < 0.2]
     check(not near_dokdo, "Natural Earth now has Dokdo: drop the islets added here")

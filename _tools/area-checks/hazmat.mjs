@@ -261,7 +261,7 @@ function checkCaptions() {
         const [shortMiles, shortPeople, lastMiles, lastPeople] = scene.alt.match(summary).slice(1);
         assert.deepEqual([shortMiles, lastMiles], [milesOf(shortest.roads), milesOf(stops[3])].map(value => value.toFixed(1)));
         assert.deepEqual([shortPeople, lastPeople], [people[worst], worstOf(stops[3])].map(peopleText));
-        assert.equal(end.caption, `The cautious route adds ${((tenths(lastMiles) - tenths(shortMiles)) / 10).toFixed(1)} mi to avoid a stretch with ${shortPeople} people.`);
+        assert.equal(end.caption, `The cautious route adds ${((tenths(lastMiles) - tenths(shortMiles)) / 10).toFixed(1)}\u00a0mi to avoid a stretch with ${shortPeople} people.`);
     }
 }
 
@@ -337,7 +337,7 @@ function checkTruck() {
 function checkStill() {
     const still = opening(figure);
     assert.equal(still.caption(0), 'Near Albany, NY, the shortest route has 60,700 people near one stretch.');
-    assert.equal(still.caption(Infinity), 'The cautious route adds 12.9 mi to avoid a stretch with 60,700 people.');
+    assert.equal(still.caption(Infinity), 'The cautious route adds 12.9\u00a0mi to avoid a stretch with 60,700 people.');
     assert.match(still.draw(Infinity), /<path d="M[^"]*L151\.9 6L[^"]*" fill="none" stroke="#f4ae33" stroke-width="3"/, 'the gold route passes junction 76, at the top of the map');
     assert.match(still.alt, /the best route changes twice\./);
 }

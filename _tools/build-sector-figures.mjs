@@ -719,6 +719,11 @@ async function checkAreaFigures() {
     const limit = AREA.tryFactor * slowestCurrentTry;
     for (const [key, figure] of Object.entries(areaFigures)) {
         checkAreaSource(readFileSync(new URL(`../lib/areas/${key}.js`, import.meta.url), 'utf8'));
+        // The opening is timed cold, first of all: the browser pays the lazy one-time work (trip paths, say) in one idle callback.
+        const begin = performance.now();
+        opening(figure);
+        const took = performance.now() - begin;
+        assert.ok(took <= limit, `${key}: posing the still took ${took.toFixed(1)} ms, more than ${limit.toFixed(1)} ms`);
         const { checks } = await import(`./area-checks/${key}.mjs`);
         for (const check of checks) {
             check();
@@ -729,10 +734,6 @@ async function checkAreaFigures() {
             assert.ok(report.slowestTry <= limit, `${make.name}: a try took ${report.slowestTry.toFixed(1)} ms, more than ${limit.toFixed(1)} ms`);
             console.log(`  ${key}, ${make.name}: try ${report.slowestTry.toFixed(1)} ms at most, draw ${report.drawMean.toFixed(3)} ms, frame ${report.largestFrame}, backdrop ${report.largestBackdrop}`);
         }
-        const begin = performance.now();
-        opening(figure);
-        const took = performance.now() - begin;
-        assert.ok(took <= limit, `${key}: posing the still took ${took.toFixed(1)} ms, more than ${limit.toFixed(1)} ms`);
         console.log(`  ${key}, opening: ${took.toFixed(1)} ms`);
     }
 }

@@ -249,7 +249,7 @@ function checkNoJumpAtTheEnd() {
  */
 function checkStill() {
     const still = opening(figure), final = frameOf(still.draw(Infinity));
-    assert.equal(still.caption(Infinity), 'Today: white 5 species, gold 4. Worst case: white 1, gold 4.');
+    assert.equal(still.caption(Infinity), 'Today: white\u00a05 species, gold\u00a04. Worst case: white\u00a01, gold\u00a04.');
     assert.equal(final.lit, 8, 'the still shows future 8, the highest sea');
     const causes = final.white.filter(({ lost }) => lost).map(({ cell }) => ((final.wet.get(cell) ?? 0) > 0.5 ? 'sea' : (final.built.get(cell) ?? 0) > 0.5 ? 'town' : 'neither'));
     assert.deepEqual(causes.sort(), ['sea', 'town'], 'white loses one parcel to the sea and one to a town');
