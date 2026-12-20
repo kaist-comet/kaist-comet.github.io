@@ -1,0 +1,23 @@
+{% comment %}
+The Papers and Code links of one research area on the Research page.
+Usage: {% raw %}{% include research-links.html tags=area.tags code=area.code %}{% endraw %}
+Papers come from the publication list, which the CV update writes: each link opens it filtered by
+one tag of _data/publication_tags.json, in the order of that file. Styles: .research-links in
+research/research.css.
+{% endcomment %}
+{% if include.tags %}
+<h3 class="research-sector__label">Papers</h3>
+<ul class="research-links">
+  {% for group in site.data.publication_tags.groups %}{% for tag in group.tags %}{% if include.tags contains tag.id %}
+  <li><a href="/publications/?tag={{ tag.id }}" title="{{ tag.description | escape }}">{{ tag.label | escape }}</a></li>
+  {% endif %}{% endfor %}{% endfor %}
+</ul>
+{% endif %}
+{% if include.code %}
+<h3 class="research-sector__label">Code</h3>
+<ul class="research-links">
+  {% for repo in include.code %}
+  <li><a href="{{ repo.url }}">{{ repo.name | escape }}</a></li>
+  {% endfor %}
+</ul>
+{% endif %}

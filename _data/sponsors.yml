@@ -1,0 +1,53 @@
+# Sponsor logos at the top of the Projects page (rendered by _includes/sponsor-logos.html).
+# logo: a file in images/sponsors/ (SVG where possible). Leave it out to show the name as text
+#   (text, text_ko), optionally next to a small square mark image.
+# The grants themselves are listed below the logos from the CV (_includes/grant_web_body.html).
+
+- group: "Korea"
+  sponsors:
+    - name: "National Research Foundation of Korea (NRF)"
+      logo: /images/sponsors/nrf.svg
+      url: https://www.nrf.re.kr
+    - name: "National IT Industry Promotion Agency (NIPA)"
+      logo: /images/sponsors/nipa.png
+      url: https://www.nipa.kr
+    - name: "Samsung Electronics"
+      logo: /images/sponsors/samsung.svg
+      url: https://www.samsung.com
+    - name: "GS Engineering & Construction"
+      logo: /images/sponsors/gs.svg
+      url: https://www.gsenc.com
+    - name: "Foundation of Korea Logistics Industry Promotion (KLIP)"
+      logo: /images/sponsors/klip.png
+      url: https://www.klip.or.kr
+    - name: "Jungseok Logistics Foundation"
+      logo: /images/sponsors/jungseok.svg
+      url: https://www.jungseok.org
+    - name: "Laniakea"
+      mark: /images/sponsors/laniakea.png  # its website (laniakia.com) has an expired certificate, so no link
+      text: "Laniakea"
+      text_ko: "라니아키아"
+
+- group: "United States"
+  sponsors:
+    - name: "U.S. National Science Foundation (NSF)"
+      logo: /images/sponsors/nsf.svg
+      url: https://www.nsf.gov
+    - name: "U.S. Department of Transportation"
+      logo: /images/sponsors/usdot.svg
+      url: https://www.transportation.gov
+    - name: "Toyota Material Handling North America"
+      logo: /images/sponsors/toyota-material-handling.svg
+      url: https://www.toyotaforklift.com
+    - name: "Cobblestone Milk Cooperative"
+      logo: /images/sponsors/cobblestone.jpg
+      url: https://www.cobblestonemilk.com
+    - name: "INFORMS"
+      logo: /images/sponsors/informs.gif
+      url: https://www.informs.org
+    - name: "University of South Florida"
+      logo: /images/usf-logo.svg
+      url: https://www.usf.edu
+    - name: "State University of New York (SUNY)"
+      logo: /images/sponsors/suny.svg
+      url: https://www.suny.edu

@@ -58,6 +58,55 @@
     color: var(--sector-title);
 }
 
+/* The title links to the sector on the Research page. Its ::after covers the whole card, so
+   the card is one big link. The extra classes outrank the link colors in dark_theme.css. */
+.sector-grid .sector-card {
+    position: relative;
+}
+
+.sector-card .sector-card__title a.sector-card__link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.sector-card .sector-card__title a.sector-card__link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 10px;
+}
+
+.sector-card .sector-card__title a.sector-card__link:hover,
+.sector-card .sector-card__title a.sector-card__link:focus-visible {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+}
+
+.sector-card .sector-card__title a.sector-card__link:focus-visible {
+    outline: none;
+}
+
+.sector-card .sector-card__title a.sector-card__link:focus-visible::after {
+    outline: 2px solid var(--sector-figure);
+    outline-offset: 2px;
+}
+
+.sector-grid .sector-card:hover .sector-card__body {
+    border-color: #9aa6b8;
+}
+
+.research-sectors p.sector-more {
+    margin: 2rem 0 0;
+    font-family: 'Montserrat', 'Raleway', sans-serif;
+    font-weight: 500;
+}
+
+.research-sectors p.sector-more a::after {
+    content: " \203A"; /* single right angle quotation mark */
+}
+
 /* The element selector outranks the `body.dark-theme p` color in dark_theme.css. */
 .sector-card .sector-card__body p.sector-card__summary {
     margin: 0;
@@ -235,6 +284,10 @@
     body:not(.light-theme) .sector-pause:focus {
         color: #eee;
     }
+
+    body:not(.light-theme) .sector-grid .sector-card:hover .sector-card__body {
+        border-color: #707a88;
+    }
 }
 
 body.dark-theme .sector-card {
@@ -252,4 +305,8 @@ body.dark-theme .research-sectors p.sector-credits {
 body.dark-theme .sector-pause:hover,
 body.dark-theme .sector-pause:focus {
     color: #eee;
+}
+
+body.dark-theme .sector-grid .sector-card:hover .sector-card__body {
+    border-color: #707a88;
 }

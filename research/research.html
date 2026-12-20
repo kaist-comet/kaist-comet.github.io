@@ -1,0 +1,164 @@
+---
+layout: page
+title: Research
+permalink: /research/
+tags: menu
+weight: 4
+---
+{% comment %}
+The Research page, in five parts:
+1. A summary list of all areas and methods, which is also the table of contents.
+2. Current Research Focus: one section per sector of _data/research_sectors.yml, the same file
+   as the home page cards. The figures are the home page figures: css/home.css styles them and
+   lib/sector-figures.js plays them, so this part keeps the .research-sectors and .sector-card
+   class names and the .sector-pause button that the script looks for.
+3. Other Research Areas: one card per area of _data/research_other_areas.yml. A card has a figure
+   when its area names one (figure: <key>): the still comes from _includes/sectors/<key>.html and
+   lib/area-drawings.js holds the scenes that the player loads on demand. This part has a second
+   pause button and its own credits for the data of its figures.
+4. Methodologies: one summary per method of _data/research_methods.yml, with Papers links.
+5. Projects: sponsor logos and the grant list.
+{% endcomment %}
+
+<link rel="stylesheet" href="/css/home.css">
+<link rel="stylesheet" href="/research/research.css">
+<link rel="stylesheet" href="/research/projects.css">
+
+<p class="research-intro">
+We develop computational optimization methods for large-scale decision problems in transportation, logistics, mobility, manufacturing, and service operations.
+Our toolbox combines exact optimization algorithms, heuristics, machine learning, large language models, and quantum computing.
+The list below summarizes our current research focus, the other areas we have worked on, our methodologies, and our projects.
+</p>
+
+<nav class="research-summary" aria-label="Contents of this page">
+  <div class="research-summary__group research-summary__group--current">
+    <p class="research-summary__label"><a href="#current">Current Research Focus</a></p>
+    <ul>
+      {% for sector in site.data.research_sectors %}
+      <li><a href="#{{ sector.id }}">{{ sector.title | escape }}</a><span class="research-summary__brief">{{ sector.brief | escape }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="research-summary__group research-summary__group--other">
+    <p class="research-summary__label"><a href="#other">Other Research Areas</a></p>
+    <ul>
+      {% for area in site.data.research_other_areas %}
+      <li><a href="#{{ area.id }}">{{ area.title | escape }}</a><span class="research-summary__brief">{{ area.brief | escape }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="research-summary__group research-summary__group--methods">
+    <p class="research-summary__label"><a href="#methodologies">Methodologies</a></p>
+    <ul>
+      {% for method in site.data.research_methods %}
+      <li><a href="#{{ method.id }}">{{ method.title | escape }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="research-summary__group research-summary__group--projects">
+    <p class="research-summary__label"><a href="#projects">Projects</a></p>
+    <ul>
+      <li><a href="#projects">Sponsors and Grants</a><span class="research-summary__brief">The agencies and companies that fund our research</span></li>
+    </ul>
+  </div>
+</nav>
+
+<section class="research-sectors research-page" aria-labelledby="current">
+  <div class="sector-heading">
+    <h1 id="current">Current Research Focus</h1>
+    <button type="button" class="sector-pause" aria-label="Pause the figures" hidden>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+        <path class="sector-pause__bars" d="M3.5 2h3v12h-3zM9.5 2h3v12h-3z"/>
+        <path class="sector-pause__triangle" d="M4 1.8v12.4L14 8z"/>
+      </svg>
+    </button>
+  </div>
+
+  {% for sector in site.data.research_sectors %}
+  <article class="research-sector" id="{{ sector.id }}" aria-labelledby="{{ sector.id }}-title">
+    <div class="research-sector__figure">
+      <div class="sector-card" data-figure="{{ sector.figure }}">
+        {% include sectors/{{ sector.figure }}.html %}
+      </div>
+    </div>
+
+    <div class="research-sector__text">
+      <h2 class="research-sector__title" id="{{ sector.id }}-title">{{ sector.title | escape }}</h2>
+      <div class="research-sector__description">
+        {{ sector.description | markdownify }}
+      </div>
+      {% include research-links.html tags=sector.tags code=sector.code %}
+    </div>
+  </article>
+  {% endfor %}
+</section>
+
+<script type="module" src="/lib/sector-figures.js"></script>
+
+<p class="research-credits">
+  The figures show simulations on selected optimization problems.
+  Map data: roads, rivers, shops and district offices ©&nbsp;<a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>;
+  wildfires from the Canadian National Fire Database, Natural Resources Canada; Forest Protection Area, Government of Alberta;
+  Korean district borders from Statistics Korea (SGIS) via <a href="https://github.com/vuski/admdongkor">admdongkor</a>, CC BY 4.0;
+  population from the Korean Ministry of the Interior and Safety.
+  Vehicles, customers, payments and factories are simulated.
+</p>
+
+<section class="research-other" aria-labelledby="other">
+  <div class="sector-heading">
+    <h1 id="other">Other Research Areas</h1>
+    <button type="button" class="sector-pause" aria-label="Pause the figures" hidden>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+        <path class="sector-pause__bars" d="M3.5 2h3v12h-3zM9.5 2h3v12h-3z"/>
+        <path class="sector-pause__triangle" d="M4 1.8v12.4L14 8z"/>
+      </svg>
+    </button>
+  </div>
+  <p class="research-other__intro">Beyond our current focus, we have worked on the following areas, and some of this work continues.</p>
+  <div class="research-area-grid">
+    {% for area in site.data.research_other_areas %}
+    <article class="research-area" id="{{ area.id }}" aria-labelledby="{{ area.id }}-title">
+      {% if area.figure %}<div class="sector-card" data-figure="{{ area.figure }}">{% include sectors/{{ area.figure }}.html %}</div>{% endif %}
+      <div class="research-area__body">
+        <h2 class="research-area__title" id="{{ area.id }}-title">{{ area.title | escape }}</h2>
+        <div class="research-area__description">
+          {{ area.description | markdownify }}
+        </div>
+        {% include research-links.html tags=area.tags code=area.code %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <p class="research-credits research-credits--areas">
+    The figures show simulations on selected problems.
+    Map data: the Albany hazmat network and its population classes (2010 US Census) from the lab's <a href="https://github.com/kaist-comet/Hazmat-Network-Data">Hazmat Network Data</a> (Toumazis, Kwon and Batta, 2013);
+    the Korean expressway network and its 2011 traffic from the lab's <a href="https://github.com/kaist-comet/KoreanExpressway">KoreanExpressway data</a> (Chung and Kwon, 2015), <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>;
+    the outline of South Korea from <a href="https://www.naturalearthdata.com/">Natural Earth</a>.
+    Trips, cities, prices, homes and landscapes are simulated.
+  </p>
+</section>
+
+<section class="research-methods" aria-labelledby="methodologies">
+  <h1 id="methodologies">Methodologies</h1>
+  <p class="research-methods__intro">Across these areas, our work draws on the following methods.</p>
+  <div class="research-method-grid">
+    {% for method in site.data.research_methods %}
+    <article class="research-method" id="{{ method.id }}" aria-labelledby="{{ method.id }}-title">
+      <h2 class="research-method__title" id="{{ method.id }}-title">{{ method.title | escape }}</h2>
+      <p class="research-method__summary">{{ method.summary | escape }}</p>
+      {% include research-links.html tags=method.tags %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+{% comment %}
+Projects: sponsor logos from _data/sponsors.yml, then the grant list that the CV update writes
+to _includes/grant_web_body.html. /projects/ redirects here.
+{% endcomment %}
+<h1 id="projects">Projects</h1>
+{% include sponsor-logos.html %}
+<div class="research-grants">
+{% include grant_web_body.html %}
+</div>

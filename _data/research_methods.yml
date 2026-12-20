@@ -1,0 +1,40 @@
+# Methodologies: the method summaries under "Methodologies" on the Research page
+# (research/research.html), after the research areas. The summary list at the top of the page
+# lists them by title. The six groups and their summaries come from the Research Areas list
+# that the home page had before the Research page.
+#
+# id: the anchor of the method (/research/#id). Keep it apart from the ids of the research areas.
+# summary: one line.
+# tags: method tag ids from the Methods group of _data/publication_tags.json. Each becomes a
+#   "Papers" link to the publication list filtered by that tag (/publications/?tag=id), so the
+#   papers stay current with the CV update.
+
+- title: "Learning for Optimization"
+  id: learning-for-optimization
+  summary: "Neural combinatorial optimization, reinforcement learning, and learned surrogate models."
+  tags: [learning]
+
+- title: "Automated Algorithm Design"
+  id: automated-algorithm-design
+  summary: "LLM-driven development of optimization algorithms and heuristics."
+  tags: [llm]
+
+- title: "Large-Scale Optimization"
+  id: large-scale-optimization
+  summary: "Mixed-integer programming, network optimization, decomposition, cutting planes, metaheuristics, and hybrid algorithms."
+  tags: [mathprog, heuristics]
+
+- title: "Optimization under Uncertainty"
+  id: optimization-under-uncertainty
+  summary: "Robust optimization, stochastic optimization, and risk-averse decision-making."
+  tags: [uncertainty]
+
+- title: "Games and Strategic Decisions"
+  id: games-and-strategic-decisions
+  summary: "Bilevel optimization, computational game theory, equilibrium models, and market design."
+  tags: [games, bilevel]
+
+- title: "Quantum Computing"
+  id: quantum-computing
+  summary: "Quantum optimization and quantum machine learning."
+  tags: [quantum]

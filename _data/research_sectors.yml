@@ -1,18 +1,92 @@
-# Research sector cards on the home page (rendered by _includes/research-sectors.html).
-# figure: scenes in lib/sector-drawings.js, with their still version in _includes/sectors/
+# Research sectors: the cards on the home page (_includes/research-sectors.html) and the
+# sections of the Research page (research/research.html).
+#
+# title, figure, summary: the home page card. figure names a scene in lib/sector-drawings.js,
+#   with its still version in _includes/sectors/.
+# id: the anchor of the sector on the Research page (/research/#id).
+# brief: one line for the summary list at the top of the Research page.
+# description: the longer text on the Research page. Separate paragraphs with a blank line.
+# tags: publication tag ids from _data/publication_tags.json. Each becomes a "Papers" link to the
+#   publication list filtered by that tag (/publications/?tag=id), so the papers stay current
+#   with the CV update. Grants are listed once, in the Projects section of the Research page.
+# code: repository links under the description. Leave it out to hide it.
 
 - title: "Agentic Operations Research"
+  id: agentic
   figure: agentic
   summary: "We build LLM agents that design, test, and refine optimization algorithms. We also develop the theory and software tools that support these agents, such as valid bounds from Lagrangian relaxation and feedback from solvers."
+  brief: "LLM agents that design, test, and refine optimization algorithms"
+  description: |
+    Designing a good optimization algorithm still takes an expert. Someone has to choose a decomposition, write a heuristic, run experiments, read the solver logs, and try again. We ask how much of this loop large language models can take over. In our work, LLM agents propose an algorithm, run it, read what the solver reports, and revise the proposal.
+
+    AutoLR is one example. It is a computational laboratory in which LLM agents decide which constraints of a mixed-integer linear program to dualize in a Lagrangian relaxation, score each choice by the bounds it gives, and write programs that recover feasible solutions. QuantumEvo uses an LLM inside an evolutionary search to generate variable-ordering heuristics for synthesizing quantum circuits from binary decision diagrams.
+
+    Agents are only as good as the feedback they get. We therefore also develop the theory and tools behind that feedback: valid bounds from Lagrangian relaxation that tell an agent how far a solution can be from optimal, and solver feedback in a form that a language model can act on.
+  tags: [llm]
+  code:
+    - name: AutoLR
+      url: https://github.com/syj5268/AutoLR
+    - name: QuantumEvo
+      url: https://github.com/syj5268/Quantumevo
 
 - title: "Machine Learning for Mathematical Optimization"
+  id: learning
   figure: cutting-plane
   summary: "We train neural networks, often with reinforcement learning, to solve combinatorial problems such as vehicle routing and scheduling. We also bring learning into exact methods, where networks find and choose the cutting planes."
+  brief: "Neural solvers for routing and scheduling, and learning inside exact methods"
+  description: |
+    Many routing and scheduling problems are solved again and again, with new customers or new jobs every day. We train neural networks, often with reinforcement learning, to learn from these repeated instances and to build good solutions quickly. RL4CO, an open-source library we develop with our collaborators, collects such methods for routing and scheduling. Recent work handles several vehicles that act at once (PARCO), customers with different profiles (CAMP and USPR), and real road networks (RRNCO).
+
+    We also bring learning into exact methods. In branch-and-cut for the capacitated vehicle routing problem, finding a violated cutting plane is itself a hard problem. NeuralSEP learns to separate rounded capacity inequalities with a graph neural network. Later work adds a test-time search that finds more and different cuts, and CombFormer uses reinforcement learning to build strengthened comb inequalities. Other work embeds a neural network that predicts routing costs inside a mixed-integer program for location-routing, or inside a genetic algorithm for hierarchical vehicle routing.
+  tags: [learning]
+  code:
+    - name: RL4CO
+      url: https://github.com/ai4co/rl4co
+    - name: PARCO
+      url: https://github.com/ai4co/parco
+    - name: CAMP
+      url: https://github.com/ai4co/camp
+    - name: NeuralSEP
+      url: https://github.com/hyeonahkimm/neuralsep
+    - name: NeuralSEP test-time search
+      url: https://github.com/syj5268/neuralsep-tts
+    - name: Neural Genetic Search
+      url: https://github.com/hyeonahkimm/ngs
+    - name: GANCP
+      url: https://github.com/abhaysobhanan/GANCP
 
 - title: "Emerging Computing for Optimization"
+  id: emerging
   figure: emerging
   summary: "We study how new computing hardware can help solve optimization problems. For quantum computers, we design algorithms and circuits for combinatorial problems. For GPUs, we study first-order methods such as PDHG, which can solve large linear programs."
+  brief: "Quantum algorithms and circuits, and first-order methods on GPUs"
+  description: |
+    New computing hardware may change which optimization methods work best. On quantum computers, we design algorithms and circuits for combinatorial problems. Quantum End-to-End Learning (QEL) trains a quantum approximate optimization circuit together with a model of the problem's context, so that it can make decisions under uncertainty. On the circuit side, QuantumEvo searches for variable orderings that lower the quantum cost of circuits synthesized from binary decision diagrams.
+
+    On GPUs, we study first-order methods such as the primal-dual hybrid gradient method (PDHG). These methods need only matrix-vector products, which GPUs compute fast, so they can solve large linear programs.
+  tags: [quantum]
+  code:
+    - name: QuantumEvo
+      url: https://github.com/syj5268/Quantumevo
 
 - title: "Mobility, Logistics, and Manufacturing"
+  id: mobility
   figure: mobility
   summary: "We solve decision problems in transportation, logistics, and public services, including truck and drone delivery, air mobility, wildfire monitoring, food access, and pricing. In factories, we study scheduling, production planning, robot routing, and layout optimization."
+  brief: "Truck and drone delivery, air mobility, public services, and factories"
+  description: |
+    Many of our methods start from a real decision problem. In delivery, we study how trucks and drones can work together: the traveling salesman problem with drone, arc routing with mixed truck and drone fleets, and humanitarian logistics after emergencies. For these problems we develop exact algorithms, hybrid genetic algorithms, and bounds on how much drones can save.
+
+    In air mobility, we select vertiports and design timetables for urban air mobility, including the reuse of existing helipads. We also route drones that monitor wildfires, study food access and public services, and design pricing policies.
+
+    In factories, we study scheduling with family setups, production and supply chain planning, robot routing, and layout optimization, often together with industrial partners.
+  tags: [routing, air-mobility, scheduling]
+  code:
+    - name: TSPDrone.jl
+      url: https://github.com/chkwon/TSPDrone.jl
+    - name: TSPDroneICP.jl
+      url: https://github.com/kaist-comet/TSPDroneICP.jl
+    - name: TSPDroneHGATAC.jl
+      url: https://github.com/Sasanm88/TSPDroneHGATAC.jl
+    - name: m-TSP
+      url: https://github.com/Sasanm88/m-TSP
