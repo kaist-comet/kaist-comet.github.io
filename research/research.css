@@ -1,0 +1,239 @@
+/* Research Page
+   Content comes from _data/research_sectors.yml via research/research.html.
+   The figures reuse the home page card styles in css/home.css.
+   skeleton.css sets 1rem to 11.6px at the default browser font size. */
+
+.research-intro {
+    max-width: 75ch;
+}
+
+.research-sectors.research-page {
+    margin: 2.5rem 0 4rem;
+}
+
+/* ========================================
+   Table of contents and pause button
+   ======================================== */
+
+.research-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0.8rem 0;
+    border-top: 1px solid #d5dbe4;
+    border-bottom: 1px solid #d5dbe4;
+}
+
+.research-toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 2.2rem;
+    font-family: 'Montserrat', 'Raleway', sans-serif;
+    font-size: 1.3rem; /* 15px */
+    font-weight: 500;
+}
+
+.research-toc a {
+    text-decoration: none;
+}
+
+.research-toc a:hover,
+.research-toc a:focus {
+    text-decoration: underline;
+}
+
+.research-toolbar .sector-pause {
+    margin: 0 -12px 0 0;
+}
+
+/* ========================================
+   One sector: text on the left, figure on the right
+   ======================================== */
+
+.research-sector {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    padding: 4rem 0 1rem;
+    scroll-margin-top: 1rem;
+}
+
+.research-sector + .research-sector {
+    border-top: 1px solid #e3e7ed;
+}
+
+.research-sector__figure {
+    order: -1; /* figure first on phones */
+}
+
+@media (min-width: 800px) {
+    .research-sector {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        gap: 3.5rem;
+        align-items: start;
+    }
+
+    .research-sector__figure {
+        order: 1;
+        position: sticky;
+        top: 2rem; /* stays in view while the text scrolls */
+    }
+}
+
+.research-sector__title {
+    margin: 0 0 1.4rem;
+    font-family: 'Montserrat', 'Raleway', sans-serif;
+    font-size: 2.4rem; /* 28px */
+    font-weight: 600;
+    line-height: 1.25;
+    text-wrap: balance;
+}
+
+.research-sector__description p {
+    text-wrap: pretty;
+}
+
+.research-sector__label {
+    margin: 2.2rem 0 0.8rem;
+    font-family: 'Montserrat', 'Raleway', sans-serif;
+    font-size: 1.2rem; /* 14px */
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #5c6470;
+}
+
+.research-papers,
+.research-grants {
+    margin: 0 0 1rem;
+    padding-left: 1.6rem;
+    list-style: disc outside;
+}
+
+.research-papers li,
+.research-grants li {
+    margin-bottom: 0.6rem;
+    line-height: 1.5;
+}
+
+.research-papers__venue {
+    display: block; /* the venue goes on its own line, under the title */
+    font-size: 1.2rem;
+    font-style: italic;
+    color: #5c6470;
+}
+
+.research-sector p.research-sector__more {
+    margin: 0;
+    font-size: 1.2rem;
+    color: #5c6470;
+}
+
+/* Code: a row of small labeled links */
+.research-code {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.research-code li {
+    margin: 0;
+}
+
+.research-code a {
+    display: inline-block;
+    padding: 0.2rem 0.9rem;
+    border: 1px solid #c4ccd8;
+    border-radius: 999px;
+    font-family: 'Lato', sans-serif;
+    font-size: 1.2rem;
+    text-decoration: none;
+}
+
+.research-code a:hover,
+.research-code a:focus {
+    border-color: currentColor;
+}
+
+/* ========================================
+   Closing notes
+   ======================================== */
+
+.research-expertise {
+    margin-bottom: 3rem;
+}
+
+p.research-support {
+    margin-bottom: 1.6rem;
+}
+
+p.research-credits {
+    max-width: 100ch;
+    margin: 0 0 3rem;
+    font-size: 1.04rem; /* 12px */
+    line-height: 1.5;
+    color: #5c6470;
+}
+
+p.research-credits a {
+    text-decoration: underline;
+    color: inherit;
+}
+
+/* ========================================
+   Dark Mode: system preference, then manual toggle
+   ======================================== */
+
+@media (prefers-color-scheme: dark) {
+    body:not(.light-theme) .research-toolbar {
+        border-color: #4a4a4a;
+    }
+
+    body:not(.light-theme) .research-sector + .research-sector {
+        border-top-color: #3d3d3d;
+    }
+
+    body:not(.light-theme) .research-sector__label,
+    body:not(.light-theme) .research-papers__venue,
+    body:not(.light-theme) .research-sector p.research-sector__more,
+    body:not(.light-theme) p.research-credits {
+        color: #adb3bb;
+    }
+
+    body:not(.light-theme) .research-code a {
+        border-color: #555;
+    }
+}
+
+body.dark-theme .research-toolbar {
+    border-color: #4a4a4a;
+}
+
+body.dark-theme .research-sector + .research-sector {
+    border-top-color: #3d3d3d;
+}
+
+body.dark-theme .research-sector__label,
+body.dark-theme .research-papers__venue,
+body.dark-theme .research-sector p.research-sector__more,
+body.dark-theme p.research-credits {
+    color: #adb3bb;
+}
+
+body.dark-theme .research-code a {
+    border-color: #555;
+}
+
+@media print {
+    .research-sector__figure {
+        position: static;
+    }
+
+    .research-sector {
+        break-inside: avoid;
+    }
+}

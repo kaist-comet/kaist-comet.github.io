@@ -195,8 +195,8 @@ p {
   font-family: 'Montserrat', 'Raleway', sans-serif;
   font-weight: 500;
   letter-spacing: .2rem;
-  margin-left: 15px;
-  margin-right: 15px;
+  margin-left: 12px; /* six menu items fit on one line at 960px */
+  margin-right: 12px;
   text-decoration: none;
   line-height: 4.5rem;
   color: #004191; 

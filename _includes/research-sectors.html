@@ -2,6 +2,7 @@
 Research sector cards for the home page.
 Usage: {% raw %}{% include research-sectors.html %}{% endraw %}
 Content lives in _data/research_sectors.yml; styles in css/home.css.
+Each card links to its section on the Research page (research/research.html).
 lib/sector-figures.js plays the figures in an endless loop of new problems. Until it runs, the
 still versions in _includes/sectors/ are shown (written by _tools/build-sector-figures.mjs).
 {% endcomment %}
@@ -21,12 +22,13 @@ still versions in _includes/sectors/ are shown (written by _tools/build-sector-f
     <article class="sector-card" data-figure="{{ sector.figure }}">
       {% include sectors/{{ sector.figure }}.html %}
       <div class="sector-card__body">
-        <h2 class="sector-card__title">{{ sector.title | escape }}</h2>
+        <h2 class="sector-card__title"><a class="sector-card__link" href="/research/#{{ sector.id }}">{{ sector.title | escape }}</a></h2>
         <p class="sector-card__summary">{{ sector.summary | escape }}</p>
       </div>
     </article>
     {% endfor %}
   </div>
+  <p class="sector-more"><a href="/research/">More about our research, with papers, grants and code</a></p>
 </section>
 
 <script type="module" src="/lib/sector-figures.js"></script>

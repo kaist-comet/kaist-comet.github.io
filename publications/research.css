@@ -199,3 +199,17 @@ body.dark-theme a.klink[data-type="ssrn"]:hover {
     border-color: #1a5276;
     color: #fff;
 }
+
+/* Links such as /publications/#kim_neuralsep point at the abstract button at the end of an
+   entry. Stop the jump with the button a third of the way down, so the whole entry shows. */
+ol.myarticles .abstract_button {
+    scroll-margin-top: 35vh;
+}
+
+/* The entry a link points at (lib/publication-filter.js). */
+ol.myarticles > li.is-linked {
+    margin-left: -0.8rem;
+    padding-left: 0.6rem;
+    border-left: 0.2rem solid #3d5285;
+    background: rgba(61, 82, 133, 0.08);
+}

@@ -3,7 +3,7 @@ layout: page
 title: Code
 permalink: /code/
 tags: menu
-weight: 5
+weight: 6
 ---
 
 <a href="https://github.com/kaist-comet">

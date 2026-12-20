@@ -1,0 +1,26 @@
+{% comment %}
+Sponsor logos for the Projects page. Content lives in _data/sponsors.yml; styles in
+projects/projects.css. Each logo sits on a white tile, so colored logos stay readable in dark mode.
+{% endcomment %}
+
+<section class="sponsors" aria-labelledby="sponsors-heading">
+  <h1 id="sponsors-heading">Our Sponsors</h1>
+  <p class="sponsors__intro">We thank the agencies, companies and institutions that have supported our research.</p>
+  {% for group in site.data.sponsors %}
+  <h2 class="sponsors__group">{{ group.group | escape }}</h2>
+  <ul class="sponsors__grid">
+    {% for sponsor in group.sponsors %}
+    <li class="sponsors__item">
+      {% if sponsor.url %}<a class="sponsors__tile" href="{{ sponsor.url }}" title="{{ sponsor.name | escape }}">{% else %}<span class="sponsors__tile" title="{{ sponsor.name | escape }}">{% endif %}
+        {% if sponsor.logo %}
+        <img src="{{ sponsor.logo }}" alt="{{ sponsor.name | escape }}" loading="lazy">
+        {% else %}
+        {% if sponsor.mark %}<img class="sponsors__mark" src="{{ sponsor.mark }}" alt="" loading="lazy">{% endif %}
+        <span class="sponsors__text">{{ sponsor.text | default: sponsor.name | escape }}{% if sponsor.text_ko %}<span lang="ko">{{ sponsor.text_ko | escape }}</span>{% endif %}</span>
+        {% endif %}
+      {% if sponsor.url %}</a>{% else %}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+</section>
