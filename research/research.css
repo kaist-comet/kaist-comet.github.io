@@ -242,6 +242,12 @@ p.research-credits a {
     border-radius: 10px 10px 0 0;
 }
 
+/* Room for two lines at every width, as css/home.css gives small cards: some captions of these
+   figures take one line and the next two, even on wide cards, and the text below would jump. */
+.research-area .sector-card__caption {
+    min-height: 58px;
+}
+
 .research-area__body {
     flex-grow: 1;
     padding: 20px 22px 22px;
