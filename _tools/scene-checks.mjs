@@ -10,6 +10,10 @@ import { randomizer } from '../lib/sector-solvers.js';
 /** Limits for the area figures. Times are in ms, sizes in characters. */
 export const AREA = { tryFactor: 1.2, developmentTry: 20, drawMean: 0.5, frame: 25000, backdrop: 80000 };
 
+/** Advance widths of Lato Bold in thousandths of an em, measured in Chrome (canvas measureText, 700 1000px Lato); other characters count 800. */
+const ADVANCES = new Map(Array.from(` !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_\`abcdefghijklmnopqrstuvwxyz{|}~₩–—’‘“”×°⁰¹²³⁴⁵⁶⁷⁸⁹·…≈−`, (c, i) => [c, [193,361,422,580,580,803,714,238,300,300,400,580,225,359,225,387,580,580,580,580,580,580,580,580,580,580,265,265,580,580,580,421,823,710,652,671,748,573,562,723,756,314,437,698,517,930,756,800,625,800,655,537,595,728,710,1047,679,655,617,300,391,300,580,394,319,524,570,477,570,535,351,518,569,271,269,552,271,842,569,569,566,570,409,437,387,569,534,791,540,534,470,300,300,300,580,1024,569,842,225,225,391,391,580,402,278,333,333,333,278,278,278,278,278,278,280,759,549,580][i]]));
+const UNKNOWN_ADVANCE = 800;
+
 const FRAME = { left: -2, right: 482, top: -2, bottom: 242 };
 const ALLOWED_PLURALS = new Set(['species', 'series']);
 const BROKEN = /NaN|undefined|Infinity|null/;
@@ -28,8 +32,8 @@ export function checkAreaSource(text) {
 }
 
 /**
- * Estimated boxes of the text elements that are not inside a transformed element. The width of a
- * character is taken as 0.56 of the font size, which is on the safe side for Lato and Helvetica.
+ * Estimated boxes of the text elements that are not inside a transformed element. Widths come
+ * from the advances of Lato Bold; an entity counts as one unknown character.
  */
 export function labelBoxes(markup, size = 19) {
     const boxes = [], open = [], tags = /<(\/?)([a-zA-Z]+)([^>]*?)(\/?)>/g;
@@ -41,11 +45,11 @@ export function labelBoxes(markup, size = 19) {
         if (name === 'text' && !transformed && !open.some(Boolean)) {
             const end = markup.indexOf('</text>', tags.lastIndex);
             const text = markup.slice(tags.lastIndex, end < 0 ? undefined : end).replace(/<[^>]*>/g, '');
-            const characters = text.replace(/&[#\w]+;/g, '.').length;
             const classes = attribute(attributes, 'class') ?? '';
             const fontSize = classes.includes('sector-label') ? size : classes.includes('sector-gate') ? size - 4
                 : Number(attribute(attributes, 'font-size') ?? size);
-            const width = 0.56 * fontSize * characters, x = Number(attribute(attributes, 'x') ?? 0), y = Number(attribute(attributes, 'y') ?? 0);
+            const advance = Array.from(text.replace(/&[#\w]+;/g, '\u0001'), c => ADVANCES.get(c) ?? UNKNOWN_ADVANCE).reduce((a, b) => a + b, 0);
+            const width = fontSize * advance / 1000, x = Number(attribute(attributes, 'x') ?? 0), y = Number(attribute(attributes, 'y') ?? 0);
             const anchor = attribute(attributes, 'text-anchor') ?? 'start';
             const left = anchor === 'middle' ? x - width / 2 : anchor === 'end' ? x - width : x;
             boxes.push({ text, left, right: left + width, top: y - 0.75 * fontSize, bottom: y + 0.22 * fontSize });

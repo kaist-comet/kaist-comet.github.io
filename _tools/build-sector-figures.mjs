@@ -695,8 +695,9 @@ function checkTheChecks() {
     const boxes = labelBoxes('<g transform="translate(5 5)"><text x="1" y="1">skip</text></g>'
         + '<text x="240" y="120" text-anchor="middle" class="sector-label">abcd</text>');
     assert.equal(boxes.length, 1, 'text inside a transformed group is skipped');
-    near(boxes[0].right - boxes[0].left, 0.56 * 19 * 4);
-    near(boxes[0].left, 240 - 0.56 * 19 * 2); // centered, as the label helper draws it
+    const abcd = 19 * (524 + 570 + 477 + 570) / 1000; // Lato Bold advances
+    near(boxes[0].right - boxes[0].left, abcd);
+    near(boxes[0].left, 240 - abcd / 2); // centered, as the label helper draws it
 }
 
 /** Many random rounds of every current scene: complete drawings, short captions, a steady pace. */
