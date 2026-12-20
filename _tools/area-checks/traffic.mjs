@@ -1,9 +1,9 @@
 // Checks of the Traffic Networks and Equilibrium figure (lib/areas/traffic.js). The traffic
 // assignment is held against bisection on two parallel roads and on Braess's network and against
 // the closed form of Pigou's example; the flows of generated cities against the repository's
-// Dijkstra, flow conservation and the tolled equilibrium; the Frank-Wolfe steps shown against an
-// all-or-nothing assignment and a bisection line search; the cities against their drawing; and
-// the words of the figure against its marks.
+// Dijkstra, flow conservation and the tolled equilibrium; the conjugate methods against plain
+// Frank-Wolfe; the Frank-Wolfe steps shown against an all-or-nothing assignment and a bisection
+// line search; the cities against their drawing; and the words of the figure against its marks.
 // Run by build-sector-figures.mjs and check-area-figure.mjs.
 
 import assert from 'node:assert/strict';
@@ -222,6 +222,9 @@ function checkTrafficFigure() {
         const saving = `by ${percent}%, from ${number(before)} to ${number(after)} hours`;
         assert.equal(scene.caption(Infinity), `Tolls cut total travel time ${saving}.`);
         assert.ok(scene.alt.includes(saving) && /simulated/.test(scene.alt) && /static/.test(scene.alt), `seed ${seed}: the alt text gives the saving, says simulated and names the static model`);
+        // The steps shown are plain Frank-Wolfe; the equilibrium comes from the bi-conjugate solver (checkSteps, checkCities).
+        assert.ok(scene.alt.includes('Frank–Wolfe steps first move traffic to faster routes; a bi-conjugate Frank–Wolfe solver then finds the state where no driver can save time by switching.'),
+            `seed ${seed}: the alt text separates the steps shown from the solver that finds the equilibrium`);
 
         // The equilibrium and the optimum shown are what the captions say (the repository's Dijkstra).
         assert.ok(relativeGap(nodes, links, trips, ue.flows, bpr) < 1e-4, `seed ${seed}: no driver can save time by switching`);
@@ -289,7 +292,7 @@ function checkTrafficFigure() {
 
         // The captions, in order: empty roads, the Frank-Wolfe steps, the equilibrium, the tolls, the saving.
         assert.equal(scene.caption(TIMES.aon), 'Frank–Wolfe first routes every driver as if the roads were empty.');
-        [TIMES.steps, TIMES.stepped].forEach(times => times.forEach((time, i) => assert.equal(scene.caption(time), `Frank–Wolfe step ${i + 2}: traffic moves off congested orange roads.`)));
+        [TIMES.steps, TIMES.stepped].forEach(times => times.forEach((time, i) => assert.equal(scene.caption(time), `Frank–Wolfe step ${i + 2}: some drivers switch to routes that are faster now.`)));
         assert.equal(scene.caption(TIMES.equilibrium), 'At equilibrium, no driver can save time by switching routes.');
         assert.equal(scene.caption(TIMES.tolls), 'Gold tolls charge each driver for the delay they cause others.');
         assert.ok(!/stroke="#f4ae33"/.test(scene.draw(TIMES.equilibrium)), `seed ${seed}: no gates before the tolls`);
@@ -297,25 +300,43 @@ function checkTrafficFigure() {
 }
 
 /**
- * The Frank-Wolfe steps shown, over 40 rounds: each state is one step from the one before, and each step
- * moves traffic off the roads that were orange, as its caption says. The drawing of these states is
- * checked in checkTrafficFigure.
+ * The Frank-Wolfe steps shown, over 40 rounds, against their caption: "some drivers switch to routes
+ * that are faster now". Each state is one step from the one before, toward the routes that are
+ * fastest at the current times (an all-or-nothing assignment by the repository's Dijkstra), by the
+ * share that minimizes the Beckmann function along the way (bisection). Before each step some
+ * drivers are on slower routes (the relative gap is positive), and the step goes at least 1% of the
+ * way. The drawing of these states is checked in checkTrafficFigure.
  */
 function checkSteps() {
     for (const seed of many(40, i => i + 1)) {
-        const { city: { roads, places }, links, trips, steps } = pose(poseTraffic, randomizer(seed)), nodes = places.length;
+        const { city: { places }, links, trips, steps, shares } = pose(poseTraffic, randomizer(seed)), nodes = places.length;
         const largestFlow = Math.max(...steps.flatMap(x => [...x]));
+        assert.equal(shares.length, steps.length - 1, `seed ${seed}: one share for each step shown`);
         for (let k = 1; k < steps.length; k++) {
-            // Toward the fastest routes at the current times, by the share that minimizes the Beckmann function along the way.
             const x = steps[k - 1], aim = allOrNothing(nodes, links, trips, links.map((link, a) => bpr(link, x[a])));
             const share = bisect(s => sum(links.map((link, a) => (aim[a] - x[a]) * bpr(link, x[a] + s * (aim[a] - x[a])))), 0, 1);
             links.forEach((_, a) => near(steps[k][a], x[a] + share * (aim[a] - x[a]), 1e-6 * largestFlow, `seed ${seed}: step ${k + 1} on link ${a}`));
-            // Orange is congestion: a road is orange when its busier direction is over capacity.
-            const over = roads.map(({ capacity }, i) => Math.max(x[2 * i], x[2 * i + 1]) >= capacity);
-            const on = y => sum(roads.map((_, i) => over[i] ? y[2 * i] + y[2 * i + 1] : 0));
-            assert.ok(on(steps[k]) < on(x), `seed ${seed}: step ${k + 1} moves traffic off the orange roads`);
+            near(shares[k - 1], share, 1e-9, `seed ${seed}: the share of step ${k + 1}`);
+            assert.ok(relativeGap(nodes, links, trips, x, bpr) > 1e-6, `seed ${seed}: before step ${k + 1}, some drivers have a faster route`);
+            assert.ok(share >= 0.0099, `seed ${seed}: step ${k + 1} goes ${share} of the way, not at least 1%`);
         }
     }
+}
+
+/**
+ * The conjugate directions are really used: on generated cities, the conjugate and bi-conjugate
+ * methods reach the optimum's relative gap of 1e-4 in at most half the iterations of plain Frank-Wolfe.
+ */
+function checkMethods() {
+    const random = randomizer(11);
+    many(4, () => {
+        const city = makeCity(random), { trips } = makeTrips(random, city, 0.8 + 0.6 * random());
+        const network = { nodes: city.places.length, links: linksOf(city.roads), trips };
+        const [plain, conjugate, biconjugate] = ['fw', 'cfw', 'bfw'].map(method => assignTraffic(network, { system: true, method, tolerance: 1e-4, most: 20000 }));
+        [plain, conjugate, biconjugate].forEach(({ gap }) => assert.ok(gap < 1e-4, 'every method reaches the gap'));
+        assert.ok(conjugate.iterations <= plain.iterations / 2, `conjugate: ${conjugate.iterations} iterations, plain: ${plain.iterations}`);
+        assert.ok(biconjugate.iterations <= plain.iterations / 2, `bi-conjugate: ${biconjugate.iterations} iterations, plain: ${plain.iterations}`);
+    });
 }
 
 /** The still of the figure (seed 17): its caption, and its five gold gates across a city with a river. */
@@ -326,4 +347,4 @@ function checkStill() {
     assert.match(still.backdrop, /stroke="#5a73ac"/, 'the still has a river');
 }
 
-export const checks = [checkAssignment, checkCities, checkSteps, checkTrafficFigure, checkStill];
+export const checks = [checkAssignment, checkCities, checkMethods, checkSteps, checkTrafficFigure, checkStill];
