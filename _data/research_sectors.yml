@@ -22,7 +22,7 @@
     AutoLR is one example. It is a computational laboratory in which LLM agents decide which constraints of a mixed-integer linear program to dualize in a Lagrangian relaxation, score each choice by the bounds it gives, and write programs that recover feasible solutions. QuantumEvo uses an LLM inside an evolutionary search to generate variable-ordering heuristics for synthesizing quantum circuits from binary decision diagrams.
 
     Agents are only as good as the feedback they get. We therefore also develop the theory and tools behind that feedback: valid bounds from Lagrangian relaxation that tell an agent how far a solution can be from optimal, and solver feedback in a form that a language model can act on.
-  tags: [llm]
+  tags: [agentic]
   code:
     - name: AutoLR
       url: https://github.com/syj5268/AutoLR

@@ -17,7 +17,7 @@
 - title: "Automated Algorithm Design"
   id: automated-algorithm-design
   summary: "LLM-driven development of optimization algorithms and heuristics."
-  tags: [llm]
+  tags: [agentic]
 
 - title: "Large-Scale Optimization"
   id: large-scale-optimization
