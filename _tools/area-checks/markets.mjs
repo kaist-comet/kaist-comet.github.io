@@ -2,6 +2,7 @@
 // is held against batch Bayesian least squares, ordinary least squares and the most likely path of
 // states with drift; Thompson draws against their belief; the prices against a search of the price
 // grid, over many markets; and the words of the figure against its drawing.
+// The checks restate the scene's scales and timeline (see priceAt and start), so a retime must update both.
 // Run by build-sector-figures.mjs and check-area-figure.mjs.
 
 import assert from 'node:assert/strict';
@@ -11,7 +12,10 @@ import { figure, findBestPrice, gaussian, kalmanStep, poseMarket, sampleBelief, 
 
 const many = (count, make) => Array.from({ length: count }, (_, i) => make(i));
 const sum = list => list.reduce((a, b) => a + b, 0);
-const near = (a, b, gap, what) => assert.ok(Math.abs(a - b) <= gap * Math.max(1, Math.abs(b)), `${what}: ${a} should equal ${b}`);
+/** a equals b within the share `gap` of `size`, which is |b| unless given, so that the tolerance is relative. */
+const near = (a, b, gap, what, size = Math.abs(b)) => assert.ok(Math.abs(a - b) <= gap * size, `${what}: ${a} should equal ${b}`);
+/** The sizes of the entries of a covariance [p11, p12, p22]: p12 is measured against sqrt(p11 * p22), which bounds it. */
+const sizes = ([p11, , p22]) => [p11, Math.sqrt(p11 * p22), p22];
 
 /** A random problem for the filter: a correlated prior, prices in [2, 5] (thousand won), sales from a line. */
 function filterProblem(random, weeks, drift) {
@@ -58,7 +62,7 @@ function checkBatchFilter() {
         });
         const cov = inverse2(A), mean = [cov[0] * b[0] + cov[1] * b[1], cov[1] * b[0] + cov[2] * b[1]], found = filtered(problem);
         mean.forEach((v, i) => near(found.mean[i], v, 1e-9, 'batch mean'));
-        cov.forEach((v, i) => near(found.cov[i], v, 1e-9, 'batch covariance'));
+        cov.forEach((v, i) => near(found.cov[i], v, 1e-9, 'batch covariance', sizes(cov)[i]));
     });
 }
 
@@ -106,10 +110,8 @@ function checkMostLikelyPath() {
         near(found.mean[0], path[n - 2], 1e-8, 'most likely level');
         near(found.mean[1], path[n - 1], 1e-8, 'most likely slope');
         // The covariance of the last state is the last block of the inverse of A.
-        const [e1, e2] = [n - 2, n - 1].map(k => solve(A, many(n, i => +(i === k))));
-        near(found.cov[0], e1[n - 2], 1e-7, 'last covariance');
-        near(found.cov[1], e1[n - 1], 1e-7, 'last covariance');
-        near(found.cov[2], e2[n - 1], 1e-7, 'last covariance');
+        const [e1, e2] = [n - 2, n - 1].map(k => solve(A, many(n, i => +(i === k)))), last = [e1[n - 2], e1[n - 1], e2[n - 1]];
+        last.forEach((v, i) => near(found.cov[i], v, 1e-7, 'last covariance', sizes(last)[i]));
     });
 }
 
@@ -131,7 +133,8 @@ function checkThompsonDraws() {
 /**
  * Over 2,000 markets without the rules for a clear picture: each curve is drawn from that week's belief
  * widened by the drift, each price is the best on the 100-won grid for that curve, each belief is the
- * filter's, each estimate is the best price of the belief's mean line, and errors and lost revenue shrink.
+ * filter's, each estimate is the turning point of the revenue of the belief's mean line, and errors and
+ * lost revenue shrink.
  */
 function checkPricing() {
     const random = randomizer(65), runs = 2000, { weeks, center, bounds: [low, high] } = settings;
@@ -164,15 +167,18 @@ function checkPricing() {
             draws.slope += e2 / Math.sqrt(cov[2]);
             draws.product += (e1 * e2 - cov[1]) / Math.sqrt(cov[0] * cov[2]);
             const gap = (price - best) / best;
-            near(1 - revenue(price) / revenue(best), gap * gap, 1e-9, 'lost revenue for linear demand');
+            // Shares of the best revenue, so the tolerance of 1e-9 is absolute.
+            near(1 - revenue(price) / revenue(best), gap * gap, 1e-9, 'lost revenue for linear demand', 1);
             error[t] += Math.abs(gap) / runs;
             lost[t] += gap * gap / runs;
         });
         assert.equal(estimates.length, weeks + 1);
         estimates.forEach((p, t) => {
-            // The revenue of the mean line peaks at the estimate.
-            const [level, slope] = (t ? list[t - 1].after : prior).mean, earned = q => q * (level + slope * (center - q));
-            assert.ok(slope > 0 && earned(p) > earned(p - 1e-3) && earned(p) > earned(p + 1e-3), `estimate ${p} after week ${t}`);
+            // The revenue q * (level + slope * (center - q)) of the mean line turns at the estimate: its derivative,
+            // level + slope * (center - 2q), is zero there. A peak would also need a positive slope, which comes
+            // from the ranges of the problem rather than from the code, so it is not asserted.
+            const [level, slope] = (t ? list[t - 1].after : prior).mean;
+            near(2 * slope * p, level + slope * center, 1e-12, `the estimate ${p} after week ${t} as the turning point`);
             estimateError[t] += Math.abs(p - best) / best / runs;
         });
     }
@@ -186,14 +192,19 @@ function checkPricing() {
     assert.ok(estimateError[20] < 0.5 * estimateError[0], 'the estimated best price closes in');
 }
 
-// The scales of the drawing, from the spec: price in thousand won upward, weekly sales to the right. And its
-// timeline: the prior shows for 1 s, weeks 1 to 3 take 0.85 s each and the others 0.27 s.
+// These restate the scales and the timeline of findBestPrice in lib/areas/markets.js: a change to either there
+// must be made here too. Price runs upward in thousand won and weekly sales to the right. The prior shows for
+// 1 s, weeks 1 to 3 take 0.85 s each and the others 0.27 s, the reveal comes 0.1 s after week 20 ends, and the
+// round lasts 10.54 s.
 const priceAt = y => 1000 * (1.8 + 3.4 * (210 - y) / 178); // won
 const salesAt = x => (x - 38) * 400 / 184;
-const amounts = text => [...text.matchAll(/₩([\d,]+)/g)].map(m => Number(m[1].replaceAll(',', '')));
-const circles = (markup, r) => [...markup.matchAll(new RegExp(`<circle cx="([\\d.]+)" cy="([\\d.]+)" r="${r}"`, 'g'))].map(m => [+m[1], +m[2]]);
-const salesDots = markup => circles(markup, '3.2'), priceDots = markup => circles(markup, '2.6');
 const start = w => 1 + (w <= 3 ? 0.85 * (w - 1) : 2.55 + 0.27 * (w - 4)), pace = w => (w <= 3 ? 0.85 : 0.27);
+const reveal = start(21) + 0.1;
+const amounts = text => [...text.matchAll(/₩([\d,]+)/g)].map(m => Number(m[1].replaceAll(',', '')));
+/** The centers of the circles of radius r, written as in the markup ('3.2'); its dot is matched literally. */
+const circles = (markup, r) => [...markup.matchAll(new RegExp(`<circle cx="([\\d.]+)" cy="([\\d.]+)" r="${r.replaceAll('.', '\\.')}"`, 'g'))]
+    .map(m => [+m[1], +m[2]]);
+const salesDots = markup => circles(markup, '3.2'), priceDots = markup => circles(markup, '2.6');
 
 /** The numbers in the captions, the labels and the alt text agree with each other and with the drawing. */
 function checkMarketsFigure() {
@@ -218,7 +229,7 @@ function checkMarketsFigure() {
         assert.ok(Math.abs(level / (2 * slope) - white) <= 6, `the true curve earns most at ${level / (2 * slope)}, not ${white}`);
 
         // The gold label ends the gold line of estimated best prices: the guess and one point a week.
-        const estimates = final.match(/<path d="(M[^"]+)" fill="none" stroke="#f4ae33" stroke-width="2.2"/)[1].slice(1).split('L').map(p => p.split(' ').map(Number));
+        const estimates = final.match(/<path d="(M[^"]+)" fill="none" stroke="#f4ae33" stroke-width="2\.2"/)[1].slice(1).split('L').map(p => p.split(' ').map(Number));
         assert.equal(estimates.length, 21, 'the guess and 20 weekly estimates');
         assert.ok(Math.abs(priceAt(estimates.at(-1)[1]) - gold) <= 5.5, `gold label ${gold} at the end of the estimates`);
 
@@ -246,7 +257,7 @@ function checkMarketsFigure() {
         // height of that week's price dot, where the actual sales dot lands.
         for (let w = 1; w <= 3; w++) {
             const markup = scene.draw(start(w) + 0.6 * pace(w));
-            assert.match(markup, /stroke="#f4ae33" stroke-width="1.3"/, `the curve drawn in week ${w}`);
+            assert.match(markup, /stroke="#f4ae33" stroke-width="1\.3"/, `the curve drawn in week ${w}`);
             const [[, height]] = circles(markup, '3'), heightOf = ([, y]) => y;
             assert.equal(height, heightOf(priceDots(markup).at(-1)), `the drawn curve's point in week ${w}`);
             assert.ok(salesDots(markup).map(heightOf).includes(height), `the sales of week ${w}`);
@@ -255,23 +266,49 @@ function checkMarketsFigure() {
 }
 
 /**
+ * The captions tell what is drawn at that moment: in week 2, the curve drawn from the band; just before the
+ * reveal, no dashed line yet; 0.6 s after it, the dashed true curve and the dashed best price.
+ */
+function checkCaptionsAndDrawing() {
+    const week2 = start(2) + 0.5 * pace(2), before = reveal - 1e-3, after = reveal + 0.6;
+    for (let seed = 1; seed <= 20; seed++) {
+        const scene = pose(findBestPrice, randomizer(seed)), [sampling, waiting, revealed] = [week2, before, after].map(scene.draw);
+        assert.match(scene.caption(week2), /a curve drawn from the band/, `the caption at ${week2} s`);
+        assert.match(sampling, /stroke="#f4ae33" stroke-width="1\.3"/, `the curve drawn from the band at ${week2} s`);
+        assert.match(sampling, /stroke="#f4ae33" stroke-width="1\.2"/, `the guide to the week at ${week2} s`);
+        assert.equal(circles(sampling, '3').length, 1, `the curve's point at the price at ${week2} s`);
+        assert.doesNotMatch(scene.caption(before), /[Dd]ashed/, `the caption at ${before} s`);
+        assert.doesNotMatch(waiting, /stroke-dasharray/, `dashed lines at ${before} s`);
+        assert.match(scene.caption(after), /^Dashed lines show the true demand curve and its best price/, `the caption at ${after} s`);
+        assert.match(revealed, /stroke-dasharray="5 4"/, `the dashed true curve at ${after} s`);
+        assert.match(revealed, /stroke-dasharray="2 4"/, `the dashed best price at ${after} s`);
+    }
+}
+
+/**
  * Nothing blinks in the fast weeks of 0.27 s: no curve drawn from the band comes and goes, and from its
- * first appearance until the last week ends, one label always names the newest price.
+ * first appearance until the last week ends, one label always names the newest price, beside its dot.
  */
 function checkSteadyWeeks() {
     for (let seed = 1; seed <= 20; seed++) {
         const scene = pose(findBestPrice, randomizer(seed));
-        const priceLabels = time => (scene.draw(time).match(/<text [^>]*fill="#f4ae33"[^>]*>₩/g) ?? []).length;
+        const namesNewestPrice = time => {
+            const markup = scene.draw(time), labels = [...markup.matchAll(/<text x="([\d.]+)" y="([\d.]+)" fill="#f4ae33"[^>]*>₩[\d,]+</g)];
+            assert.equal(labels.length, 1, `price labels at ${time} s`);
+            const [[text, x, y]] = labels, [cx, cy] = priceDots(markup).at(-1);
+            assert.equal(amounts(text)[0], Math.round(priceAt(cy) / 100) * 100, `the price named at ${time} s`);
+            assert.ok(Math.abs(+x - 8 - cx) < 0.02 && Math.abs(+y - 5 - cy) < 0.02, `the price label beside the newest price dot at ${time} s`);
+        };
         for (let w = 1; w <= 20; w++) {
             // Around the start of the week and the moment its price appears.
-            const shown = start(w) + 0.3 * pace(w), times = w > 1 ? [start(w) + 1e-3, shown - 1e-3, shown + 1e-3] : [shown + 1e-3];
-            for (const time of times) assert.equal(priceLabels(time), 1, `price labels at ${time} s`);
+            const shown = start(w) + 0.3 * pace(w);
+            (w > 1 ? [start(w) + 1e-3, shown - 1e-3, shown + 1e-3] : [shown + 1e-3]).forEach(namesNewestPrice);
             for (let k = 0; w > 3 && k < 10; k++) {
                 const markup = scene.draw(start(w) + k * pace(w) / 10);
                 assert.ok(!/stroke="#f4ae33" stroke-width="1\.[23]"|r="3"/.test(markup), `a curve drawn from the band in week ${w}`);
             }
         }
-        assert.equal(priceLabels(start(21) - 1e-3), 1, 'the price of the last week');
+        namesNewestPrice(start(21) - 1e-3); // as the last week ends
     }
 }
 
@@ -284,4 +321,5 @@ function checkStill() {
     assert.deepEqual(priceDots(final).slice(0, 5).map(([, y]) => Math.round(priceAt(y) / 100) * 100), [2400, 2600, 4400, 4200, 3700]);
 }
 
-export const checks = [checkBatchFilter, checkLeastSquares, checkMostLikelyPath, checkThompsonDraws, checkPricing, checkMarketsFigure, checkSteadyWeeks, checkStill];
+export const checks = [checkBatchFilter, checkLeastSquares, checkMostLikelyPath, checkThompsonDraws, checkPricing, checkMarketsFigure,
+    checkCaptionsAndDrawing, checkSteadyWeeks, checkStill];
