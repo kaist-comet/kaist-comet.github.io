@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Tests the solvers behind the research figures on the home page against independent
-// answers, then writes the finished, still version of each figure.
+// Tests the solvers behind the research figures against independent answers, then writes the
+// finished, still version of each figure: the four cards of the home page and Research page
+// (lib/sector-drawings.js) and the Other Research Areas cards (lib/area-drawings.js, with the
+// checks of each figure in _tools/area-checks/<key>.mjs).
 //
 //     node _tools/build-sector-figures.mjs        (Node 22.7 or later, no packages)
 //
@@ -9,11 +11,13 @@
 // Jekyll ignores folders that start with an underscore, so this script is not published.
 
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as networks from '../lib/sector-networks.js';
 import * as solvers from '../lib/sector-solvers.js';
 import { figures, HEIGHT, opening, pose, WIDTH } from '../lib/sector-drawings.js';
 import * as maps from '../lib/sector-maps.js';
+import { figures as areaFigures } from '../lib/area-drawings.js';
+import { AREA, checkAreaSource, checkScene, labelBoxes } from './scene-checks.mjs';
 
 const { distance } = solvers, random = solvers.randomizer(1);
 const many = (count, make) => Array.from({ length: count }, (_, i) => make(i));
@@ -663,40 +667,87 @@ function checkEmergingFigures() {
     assert.match(example(transport, 57).draw(Infinity), /M86\.5 78h[^"]+"[^>]*opacity="0\.4"/);
 }
 
-/** Many random rounds of every scene: complete drawings, short captions, a steady pace. */
+/** The rules in scene-checks.mjs reject what they should. */
+function checkTheChecks() {
+    const tidy = Object.defineProperty(random => {
+        const x = (40 + 400 * random()).toFixed(2);
+        return { seconds: 6, backdrop: '', alt: `A dot at ${x}.`, caption: () => `A dot at ${x}.`,
+            draw: time => `<circle cx="${x}" cy="120" r="${Math.min(time, 6)}" fill="#fff"/>` };
+    }, 'name', { value: 'tidy' });
+    const broken = (name, change) => Object.defineProperty(random => change(tidy(random)), 'name', { value: name });
+    const rejects = (make, message) => assert.throws(() => checkScene(make, solvers.randomizer(3), { area: true }), message);
+
+    checkScene(tidy, solvers.randomizer(3), { area: true });
+    rejects(broken('wordy', s => ({ ...s, caption: () => 'x'.repeat(73) })), /too long/);
+    rejects(broken('undrawn', s => ({ ...s, draw: () => '<circle cx="NaN"/>' })), /undrawn at/);
+    rejects(broken('quoted', s => ({ ...s, alt: 'A "dot".' })), /quotes/);
+    rejects(broken('plural', s => ({ ...s, caption: () => 'Now 1 stations are open.' })), /1 stations/);
+    rejects(broken('wide', s => ({ ...s, draw: t => s.draw(t) + '<text x="470" y="100" class="sector-label">Far right</text>' })), /outside the frame/);
+    rejects(broken('heavy', s => ({ ...s, draw: () => `<g>${' '.repeat(25001)}</g>` })), /characters/);
+    let calls = 0;
+    rejects(broken('fickle', s => ({ ...s, alt: `${s.alt} Try ${++calls}.` })), /same seed/);
+
+    assert.throws(() => checkAreaSource('const r = Math.random();'), /Math\.random/);
+    assert.throws(() => checkAreaSource('const t = Date.now();'), /Date/);
+    assert.throws(() => checkAreaSource('n.toLocaleString()'), /en-US/);
+    checkAreaSource("n.toLocaleString('en-US')");
+
+    const boxes = labelBoxes('<g transform="translate(5 5)"><text x="1" y="1">skip</text></g>'
+        + '<text x="240" y="120" text-anchor="middle" class="sector-label">abcd</text>');
+    assert.equal(boxes.length, 1, 'text inside a transformed group is skipped');
+    near(boxes[0].right - boxes[0].left, 0.56 * 19 * 4);
+    near(boxes[0].left, 240 - 0.56 * 19 * 2); // centered, as the label helper draws it
+}
+
+/** Many random rounds of every current scene: complete drawings, short captions, a steady pace. */
+let slowestCurrentTry = 0;
 function checkScenes() {
     for (const [name, { scenes }] of Object.entries(figures)) {
         for (const make of scenes) {
-            const times = [], seen = new Set();
-            many(120, () => {
-                const begin = performance.now(), scene = pose(make, random);
-                times.push(performance.now() - begin);
-                assert.ok(scene.seconds > 5 && scene.seconds < 13, `${make.name} takes ${scene.seconds} s`);
-                assert.ok(!/NaN|undefined|Infinity|null/.test(scene.backdrop + scene.alt));
-                for (const time of [0, ...many(60, () => scene.seconds * random()), Infinity]) {
-                    const markup = scene.draw(time), caption = scene.caption(time);
-                    assert.ok(!/NaN|undefined|Infinity|null/.test(markup + caption), `${make.name} at ${time} s`);
-                    assert.ok(caption.length <= 72, `too long: ${caption}`);
-                }
-                seen.add(scene.draw(Infinity));
-            });
-            assert.ok(seen.size > 100, `${make.name} must not repeat itself`);
-            times.sort((a, b) => a - b);
-            console.log(`  ${name}, ${make.name}: posed and solved in ${times[60].toFixed(0)} ms, at most ${times.at(-1).toFixed(0)} ms`);
+            const { medianPose, slowestPose, slowestTry } = checkScene(make, random);
+            slowestCurrentTry = Math.max(slowestCurrentTry, slowestTry);
+            console.log(`  ${name}, ${make.name}: posed and solved in ${medianPose.toFixed(0)} ms, at most ${slowestPose.toFixed(0)} ms; slowest try ${slowestTry.toFixed(0)} ms`);
         }
+    }
+}
+
+/** The figures of the Other Research Areas cards: their own checks, then the shared rules, which are stricter. */
+async function checkAreaFigures() {
+    const limit = AREA.tryFactor * slowestCurrentTry;
+    for (const [key, figure] of Object.entries(areaFigures)) {
+        checkAreaSource(readFileSync(new URL(`../lib/areas/${key}.js`, import.meta.url), 'utf8'));
+        const { checks } = await import(`./area-checks/${key}.mjs`);
+        for (const check of checks) {
+            check();
+            console.log(`passed ${key}: ${check.name}`);
+        }
+        for (const make of figure.scenes) {
+            const report = checkScene(make, solvers.randomizer(1), { area: true });
+            assert.ok(report.slowestTry <= limit, `${make.name}: a try took ${report.slowestTry.toFixed(1)} ms, more than ${limit.toFixed(1)} ms`);
+            console.log(`  ${key}, ${make.name}: try ${report.slowestTry.toFixed(1)} ms at most, draw ${report.drawMean.toFixed(3)} ms, frame ${report.largestFrame}, backdrop ${report.largestBackdrop}`);
+        }
+        const begin = performance.now();
+        opening(figure);
+        const took = performance.now() - begin;
+        assert.ok(took <= limit, `${key}: posing the still took ${took.toFixed(1)} ms, more than ${limit.toFixed(1)} ms`);
+        console.log(`  ${key}, opening: ${took.toFixed(1)} ms`);
     }
 }
 
 for (const check of [checkTrees, checkBlocks, checkPermutations, checkCuts, checkQaoa, checkTransport, checkDiagrams, checkRouting, checkNetworks,
     checkRoads, checkTruckAndDrone, checkPatrol, checkPayments, checkRelaxations, checkFactory,
-    checkAgenticFigures, checkLearningFigures, checkEmergingFigures, checkMobilityFigures, checkScenes]) {
+    checkAgenticFigures, checkLearningFigures, checkEmergingFigures, checkMobilityFigures, checkTheChecks, checkScenes]) {
     check();
     console.log(`passed ${check.name}`);
 }
 
+await checkAreaFigures();
+
 const folder = new URL('../_includes/sectors/', import.meta.url);
 mkdirSync(folder, { recursive: true });
-for (const [name, figure] of Object.entries(figures)) {
+
+/** Writes the still version of one figure. */
+function writeStill(name, figure) {
     const { alt, backdrop, draw, caption } = opening(figure);
     const svg = body => `<svg viewBox="0 0 ${WIDTH} ${HEIGHT}" aria-hidden="true" focusable="false">${body}</svg>`;
     const html = `<!-- Written by _tools/build-sector-figures.mjs. Edit that script, not this file. -->
@@ -710,4 +761,8 @@ ${svg(draw(Infinity))}
 `;
     writeFileSync(new URL(`${name}.html`, folder), html);
     console.log(`wrote ${name}.html ${(html.length / 1000).toFixed(1)} KB: ${caption(Infinity)}`);
+}
+
+for (const registry of [figures, areaFigures]) {
+    for (const [name, figure] of Object.entries(registry)) writeStill(name, figure);
 }
