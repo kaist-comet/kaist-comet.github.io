@@ -9,9 +9,9 @@
           "description": "Neural solvers, reinforcement learning, learned surrogates, statistical inference, and demand learning."
         },
         {
-          "id": "llm",
-          "label": "LLM",
-          "description": "LLMs generating or improving algorithms, formulations, and heuristics. Using a language model as an experimental application alone does not qualify."
+          "id": "agentic",
+          "label": "Agentic OR",
+          "description": "LLM agents that design, test, and refine optimization algorithms, formulations, and heuristics. Using a language model as an experimental application alone does not qualify."
         },
         {
           "id": "mathprog",
