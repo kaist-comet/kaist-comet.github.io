@@ -1,0 +1,16 @@
+{%- comment -%}
+Badge for a former undergraduate researcher who later joined COMET.
+Usage: {% include comet-status-badge.html person=ug %}
+Finds the person in members.yml by name and name_ko (both must match), first
+among the current members, then among the KAIST alumni. Prints nothing if absent.
+{%- endcomment -%}
+{%- assign p = include.person -%}
+{%- assign now = site.data.members.current | where: "name", p.name | where: "name_ko", p.name_ko | first -%}
+{%- assign alum = site.data.members.alumni.kaist | where: "name", p.name | where: "name_ko", p.name_ko | first -%}
+{%- if now -%}
+{%- assign role = now.role | replace: "Master's", "M.S." | replace: "Student", "student" -%}
+{%- if now.role == "Ph.D. Student" -%}{%- assign kind = " comet-badge--phd" -%}{%- elsif now.role == "Master's Student" -%}{%- assign kind = " comet-badge--ms" -%}{%- else -%}{%- assign kind = "" -%}{%- endif -%}
+&#32;<span class="comet-badge{{ kind }}">Now {{ role }} at COMET</span>
+{%- elsif alum.degree -%}
+&#32;<span class="comet-badge">COMET {{ alum.degree }} {{ alum.year }}</span>
+{%- endif -%}
