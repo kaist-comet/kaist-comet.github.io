@@ -168,14 +168,14 @@ undergraduate:
     linkedin: "https://www.linkedin.com/in/sehyeon-jen-47b303339"
     affiliation: "Hanyang IE"
     period: "2026 Winter"
-    topic: "TBD"
+    topic: "monitoring, reinforcement learning"
 
   - name: "Yeyul Son"
     name_ko: "손예율"
     linkedin: "https://www.linkedin.com/in/yeyul-son-888893452/"
     affiliation: "KAIST ISE"
     period: "2026 Winter"
-    topic: "TBD"
+    topic: "cutting plane, vehicle routing"
 
   - name: "Taeyeong Yoo"
     name_ko: "유태영"
@@ -196,7 +196,7 @@ undergraduate:
     linkedin: "https://www.linkedin.com/in/janghyeok-choi-571ab8347/"
     affiliation: "SNU IE"
     period: "2026 Summer"
-    topic: "nneural combinatorial optimization, decoder"
+    topic: "neural combinatorial optimization, decoder"
 
   - name: "Jungwon Ahn"
     name_ko: "안정원"
@@ -219,7 +219,7 @@ undergraduate:
     period: "2025 Fall"
     topic: "cooperative game theory"
 
-  - name: "Ji-Min Nam"
+  - name: "Jimin Nam"
     name_ko: "남지민"
     linkedin: "https://www.linkedin.com/in/jimin-nam-8a09b4253/"
     affiliation: "KAIST EE"
