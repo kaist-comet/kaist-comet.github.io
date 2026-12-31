@@ -285,7 +285,7 @@ undergraduate:
   - name: "Jaehwan Lee"
     name_ko: "이재환"
     linkedin: "https://www.linkedin.com/in/jaehwanlee-878400314/"
-    affiliation: "Yonsei Applied Statistics"
+    affiliation: "Yonsei Stat"
     period: "2024 Summer"
     topic: "reinforcement learning, pickup-and-delivery problems"
 
