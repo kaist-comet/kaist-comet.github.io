@@ -255,6 +255,32 @@
 }
 
 /* ========================================
+   COMET Badge (undergraduate researchers who later joined the lab)
+   ======================================== */
+
+.comet-badge {
+    display: inline-block;
+    padding: 1px 8px;
+    font-size: 1.21rem; /* 14px, as in the member cards */
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    border-radius: 20px;
+    background: #f0f0f0;
+    color: #444;
+}
+
+.comet-badge--phd {
+    background: #dbeafe;
+    color: #1e40af;
+}
+
+.comet-badge--ms {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+/* ========================================
    Role Section Headers
    ======================================== */
 

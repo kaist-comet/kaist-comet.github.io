@@ -46,7 +46,7 @@ The Computational Optimization Methods (COMET) Lab is a research group led by Dr
 ## Undergraduate Researchers
 
 {% for ug in site.data.members.undergraduate %}
-- [{{ ug.name }} ({{ ug.name_ko }})]({{ ug.linkedin }}), {{ ug.affiliation }}, {{ ug.period }}, Topic: {{ ug.topic }}
+- [{{ ug.name }} ({{ ug.name_ko }})]({{ ug.linkedin }}), {{ ug.affiliation }}, {{ ug.period }}, Topic: {{ ug.topic }}{% include comet-status-badge.html person=ug %}
 {% endfor %}
 
 
